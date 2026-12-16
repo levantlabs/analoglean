@@ -1,0 +1,43 @@
+# Ranges for latch.sp: all DC states (spec §14, v1). Process and temperature as
+# specs/net/ota5_unity.toml.
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]
+kappa = 0.001             # V/K
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[spec]
+margin = 0.0              # the stable states have one device in cutoff and one in triode
+d_min = 0.0
+triode_by_design = ["M1", "M2"]
+
+# Search box for every node and one window per DC state (V). The statement is about node
+# voltages inside the box only.
+[states]
+box = [-0.1, 1.95]
+windows = [
+  { X = [1.0, 1.95], Y = [-0.1, 0.45] },     # X high, Y low
+  { X = [-0.1, 0.45], Y = [1.0, 1.95] },     # X low, Y high
+  { X = [0.46, 0.99], Y = [0.46, 0.99] },    # metastable symmetric point
+]
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }

@@ -1,0 +1,163 @@
+# fitted device data (BSIM local fit; untrusted evidence, see bands)
+corner = "tt"
+temp_c = 27.0
+ngspice = "** ngspice-47 : Circuit level simulation program"
+model_lib = "sky130A/libs.tech/ngspice/sky130.lib.spice"  # relative to $PDK_ROOT
+model_sha256 = "02772a9efba84b75d5fc7325916504697b591707c7b468a63306b386c08ac4cf"  # fitspice.library_sha256: model_lib at corner and the 169 files it includes
+frame = "NMOS-normalised (vgs, vds, vbs); u = bias - centre; I in uA, g in uS"
+half = [0.015, 0.03, 0.015]
+
+deck = "specs/net/ota5_unity.sp"
+deck_sha256 = "ffb4569f2a6ceb47c62e9d5f80e39c3591847b099eecf5b2a7df5fdf691b08d4"
+sim_prefix = "sky130_fd_pr__"  # simulated model = sim_prefix + card model (a subcircuit, X card)
+band_factor = 1.25
+band_rule = "eps = band_factor * max(holdout_max, refine_max); gm, gds, gmb bands plus |gbd| + |gbs|"
+[device.M1]
+card = { model = "nfet_01v8", pol = "n", w = 8, l = 1 }  # the deck card the fitter simulated (W, L in um)
+centre = [0.704576100000, 0.457812600000, -0.195423900000]
+half = [0.015000000000, 0.030000000000, 0.015000000000]
+c0 = 9.396446637934
+c_g = 157.808033164526
+c_d = 1.067552712326
+c_b = 33.482936736146
+c_gg = 964.249391721677
+c_gd = 15.406599648280
+c_dd = -0.774983365863
+c_gb = 402.639110653486
+c_db = 3.214723812040
+c_bb = 50.538986748067
+eps = [0.005264080, 1.351543548, 0.052850045, 0.319578553]  # I, gm, gds, gmb  (gm, gds, gmb bands include |gbd| + |gbs| = 2e-06 uS)
+# fitted quantity: drain terminal current -i(Vd) (BSIM channel + drain junction); derivatives: BSIM @m[gm], @m[gds], @m[gmbs]
+nonchannel = { ib_pA = 0.989, ig_pA = 0, ibd_pA = 0.753, ibs_pA = 0.235, igidl_pA = 0, igisl_pA = 0, igs_pA = 0, igd_pA = 0, igb_pA = 0, isub_pA = 3.61e-08, gbd_uS = 1e-06, gbs_uS = 1e-06 }  # max |.| over centre + 8 window corners
+fit_max = [0.004081, 1.081, 0.04228, 0.2557]
+holdout_max = [0.004166, 1.081, 0.04228, 0.2557]
+refine_max = [0.004211, 1.081, 0.04228, 0.2557]
+samples = {fit = 75, holdout = 613, refine = "27 per worst point"}
+fitted_quantity = "-i(Vd)"  # drain terminal current (BSIM channel + drain junction)
+derivative_evidence = ["@m[gm]", "@m[gds]", "@m[gmbs]"]  # BSIM channel derivatives
+sign_test = { diff_uA = 2.070e-04, pass = true }  # stamped sgn*P(fitBias) - ngspice i(Vmeter) at the OTA operating point
+
+[device.M2]
+card = { model = "nfet_01v8", pol = "n", w = 8, l = 1 }  # the deck card the fitter simulated (W, L in um)
+centre = [0.702715500000, 0.702715500000, -0.195423900000]
+half = [0.015000000000, 0.030000000000, 0.015000000000]
+c0 = 9.329807948069
+c_g = 157.318615844505
+c_d = 0.835662424921
+c_b = 33.378855621007
+c_gg = 971.304625566126
+c_gd = 10.877255539223
+c_dd = -0.230107128500
+c_gb = 405.550416923131
+c_db = 2.265312723130
+c_bb = 50.813976195514
+eps = [0.005422479, 1.376373056, 0.020217782, 0.324726128]  # I, gm, gds, gmb  (gm, gds, gmb bands include |gbd| + |gbs| = 2e-06 uS)
+# fitted quantity: drain terminal current -i(Vd) (BSIM channel + drain junction); derivatives: BSIM @m[gm], @m[gds], @m[gmbs]
+nonchannel = { ib_pA = 1.23, ig_pA = 0, ibd_pA = 0.998, ibs_pA = 0.235, igidl_pA = 0, igisl_pA = 0, igs_pA = 0, igd_pA = 0, igb_pA = 0, isub_pA = 0.000499, gbd_uS = 1e-06, gbs_uS = 1e-06 }  # max |.| over centre + 8 window corners
+fit_max = [0.004231, 1.101, 0.01617, 0.2598]
+holdout_max = [0.004304, 1.101, 0.01617, 0.2598]
+refine_max = [0.004338, 1.101, 0.01617, 0.2598]
+samples = {fit = 75, holdout = 613, refine = "27 per worst point"}
+fitted_quantity = "-i(Vd)"  # drain terminal current (BSIM channel + drain junction)
+derivative_evidence = ["@m[gm]", "@m[gds]", "@m[gmbs]"]  # BSIM channel derivatives
+sign_test = { diff_uA = 2.090e-04, pass = true }  # stamped sgn*P(fitBias) - ngspice i(Vmeter) at the OTA operating point
+
+[device.M3]
+card = { model = "pfet_01v8", pol = "p", w = 12, l = 1 }  # the deck card the fitter simulated (W, L in um)
+centre = [1.146763500000, 1.146763500000, -0.000000000000]
+half = [0.015000000000, 0.030000000000, 0.015000000000]
+c0 = 9.396280237836
+c_g = 108.486513144589
+c_d = 0.250650431158
+c_b = 28.899401144853
+c_gg = 418.306562838493
+c_gd = 2.725273029127
+c_dd = -0.080276524246
+c_gb = 216.896542864195
+c_db = 0.549944598179
+c_bb = 36.767988539186
+eps = [0.000845893, 0.197615258, 0.004291056, 0.078108905]  # I, gm, gds, gmb  (gm, gds, gmb bands include |gbd| + |gbs| = 2.66e-06 uS)
+# fitted quantity: drain terminal current -i(Vd) (BSIM channel + drain junction); derivatives: BSIM @m[gm], @m[gds], @m[gmbs]
+nonchannel = { ib_pA = 1.28, ig_pA = 0, ibd_pA = 1.25, ibs_pA = 0.0434, igidl_pA = 0, igisl_pA = 0, igs_pA = 0, igd_pA = 0, igb_pA = 0, isub_pA = 0.000317, gbd_uS = 1e-06, gbs_uS = 1.66e-06 }  # max |.| over centre + 8 window corners
+fit_max = [0.0005976, 0.1581, 0.003431, 0.06248]
+holdout_max = [0.000674, 0.1581, 0.003431, 0.06248]
+refine_max = [0.0006767, 0.1581, 0.003431, 0.06248]
+samples = {fit = 75, holdout = 613, refine = "27 per worst point"}
+fitted_quantity = "-i(Vd)"  # drain terminal current (BSIM channel + drain junction)
+derivative_evidence = ["@m[gm]", "@m[gds]", "@m[gmbs]"]  # BSIM channel derivatives
+sign_test = { diff_uA = -4.020e-05, pass = true }  # stamped sgn*P(fitBias) - ngspice i(Vmeter) at the OTA operating point
+
+[device.M4]
+card = { model = "pfet_01v8", pol = "p", w = 12, l = 1 }  # the deck card the fitter simulated (W, L in um)
+centre = [1.146763500000, 0.901860600000, -0.000000000000]
+half = [0.015000000000, 0.030000000000, 0.015000000000]
+c0 = 9.329637255451
+c_g = 107.746806186508
+c_d = 0.300587966482
+c_b = 28.745052819187
+c_gg = 415.417270254382
+c_gd = 3.365779139093
+c_dd = -0.129667296819
+c_gb = 215.728398676542
+c_db = 0.724966835465
+c_bb = 36.600790636438
+eps = [0.000846915, 0.199266759, 0.006441172, 0.078435021]  # I, gm, gds, gmb  (gm, gds, gmb bands include |gbd| + |gbs| = 2.66e-06 uS)
+# fitted quantity: drain terminal current -i(Vd) (BSIM channel + drain junction); derivatives: BSIM @m[gm], @m[gds], @m[gmbs]
+nonchannel = { ib_pA = 1.04, ig_pA = 0, ibd_pA = 1, ibs_pA = 0.0434, igidl_pA = 0, igisl_pA = 0, igs_pA = 0, igd_pA = 0, igb_pA = 0, isub_pA = 8.28e-07, gbd_uS = 1e-06, gbs_uS = 1.66e-06 }  # max |.| over centre + 8 window corners
+fit_max = [0.0006096, 0.1594, 0.005151, 0.06275]
+holdout_max = [0.0006732, 0.1594, 0.005151, 0.06275]
+refine_max = [0.0006775, 0.1594, 0.005151, 0.06275]
+samples = {fit = 75, holdout = 613, refine = "27 per worst point"}
+fitted_quantity = "-i(Vd)"  # drain terminal current (BSIM channel + drain junction)
+derivative_evidence = ["@m[gm]", "@m[gds]", "@m[gmbs]"]  # BSIM channel derivatives
+sign_test = { diff_uA = -3.730e-05, pass = true }  # stamped sgn*P(fitBias) - ngspice i(Vmeter) at the OTA operating point
+
+[device.M5]
+card = { model = "nfet_01v8", pol = "n", w = 16, l = 1 }  # the deck card the fitter simulated (W, L in um)
+centre = [0.653274500000, 0.195423900000, 0.000000000000]
+half = [0.015000000000, 0.030000000000, 0.015000000000]
+c0 = 18.728376733142
+c_g = 312.791179788459
+c_d = 7.510214876744
+c_b = 73.679202927416
+c_gg = 1862.745431072705
+c_gd = 170.220243902510
+c_dd = -45.775242648238
+c_gb = 862.817833792765
+c_db = 39.277046114798
+c_bb = 120.377322585729
+eps = [0.026238952, 3.903825206, 4.068891764, 1.001622297]  # I, gm, gds, gmb  (gm, gds, gmb bands include |gbd| + |gbs| = 2.75e-06 uS)
+# fitted quantity: drain terminal current -i(Vd) (BSIM channel + drain junction); derivatives: BSIM @m[gm], @m[gds], @m[gmbs]
+nonchannel = { ib_pA = 0.331, ig_pA = 0, ibd_pA = 0.295, ibs_pA = 0.0445, igidl_pA = 0, igisl_pA = 0, igs_pA = 0, igd_pA = 0, igb_pA = 0, isub_pA = 1.57e-08, gbd_uS = 1.01e-06, gbs_uS = 1.73e-06 }  # max |.| over centre + 8 window corners
+fit_max = [0.02099, 3.123, 3.255, 0.8013]
+holdout_max = [0.02099, 3.123, 3.255, 0.8013]
+refine_max = [0.02099, 3.123, 3.255, 0.8013]
+samples = {fit = 75, holdout = 613, refine = "27 per worst point"}
+fitted_quantity = "-i(Vd)"  # drain terminal current (BSIM channel + drain junction)
+derivative_evidence = ["@m[gm]", "@m[gds]", "@m[gmbs]"]  # BSIM channel derivatives
+sign_test = { diff_uA = 2.540e-03, pass = true }  # stamped sgn*P(fitBias) - ngspice i(Vmeter) at the OTA operating point
+
+[device.MB1]
+card = { model = "nfet_01v8", pol = "n", w = 16, l = 1 }  # the deck card the fitter simulated (W, L in um)
+centre = [0.653274500000, 0.653274500000, 0.000000000000]
+half = [0.015000000000, 0.030000000000, 0.015000000000]
+c0 = 20.000490002887
+c_g = 335.509622616266
+c_d = 1.787191946484
+c_b = 78.929459957124
+c_gg = 2043.832091220239
+c_gd = 24.381081848118
+c_dd = -0.702901659854
+c_gb = 945.100880566444
+c_db = 5.641035165895
+c_bb = 131.123506207896
+eps = [0.010821880, 2.836609964, 0.056892982, 0.761114600]  # I, gm, gds, gmb  (gm, gds, gmb bands include |gbd| + |gbs| = 2.73e-06 uS)
+# fitted quantity: drain terminal current -i(Vd) (BSIM channel + drain junction); derivatives: BSIM @m[gm], @m[gds], @m[gmbs]
+nonchannel = { ib_pA = 0.79, ig_pA = 0, ibd_pA = 0.753, ibs_pA = 0.0445, igidl_pA = 0, igisl_pA = 0, igs_pA = 0, igd_pA = 0, igb_pA = 0, isub_pA = 0.000756, gbd_uS = 1e-06, gbs_uS = 1.73e-06 }  # max |.| over centre + 8 window corners
+fit_max = [0.008406, 2.269, 0.04551, 0.6089]
+holdout_max = [0.008489, 2.269, 0.04551, 0.6089]
+refine_max = [0.008658, 2.269, 0.04551, 0.6089]
+samples = {fit = 75, holdout = 613, refine = "27 per worst point"}
+fitted_quantity = "-i(Vd)"  # drain terminal current (BSIM channel + drain junction)
+derivative_evidence = ["@m[gm]", "@m[gds]", "@m[gmbs]"]  # BSIM channel derivatives
+sign_test = { diff_uA = 4.900e-04, pass = true }  # stamped sgn*P(fitBias) - ngspice i(Vmeter) at the OTA operating point

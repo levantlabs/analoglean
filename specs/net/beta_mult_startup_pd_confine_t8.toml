@@ -1,0 +1,73 @@
+# Ranges of specs/net/beta_mult_startup_pd.toml with a sliced confinement claim (Net.ConfinedSliced):
+# 8 temperature slices, each confining G to [that slice's minimum NMOS threshold - 2 mV, 0.75 V].
+# The minimum threshold in a slice is n.vt0 lo - kappa*(T hi - ref_c).
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]
+kappa = 0.001             # V/K
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[spec]                    # not read by the states checks (§14.2 minimal spec, §14.14 none);
+margin = 0.02
+d_min = 0.02
+triode_by_design = ["M5", "MS"]
+
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }
+
+
+
+[confine]
+box = [-0.1, 1.95]
+
+[[confine.slices]]
+temperature_c = [-40.0, -19.375]
+region = { G = [0.444, 0.75] }
+
+[[confine.slices]]
+temperature_c = [-19.375, 1.25]
+region = { G = [0.423, 0.75] }
+
+[[confine.slices]]
+temperature_c = [1.25, 21.875]
+region = { G = [0.403, 0.75] }
+
+[[confine.slices]]
+temperature_c = [21.875, 42.5]
+region = { G = [0.382, 0.75] }
+
+[[confine.slices]]
+temperature_c = [42.5, 63.125]
+region = { G = [0.361, 0.75] }
+
+[[confine.slices]]
+temperature_c = [63.125, 83.75]
+region = { G = [0.341, 0.75] }
+
+[[confine.slices]]
+temperature_c = [83.75, 104.375]
+region = { G = [0.320, 0.75] }
+
+[[confine.slices]]
+temperature_c = [104.375, 125.0]
+region = { G = [0.300, 0.75] }
+

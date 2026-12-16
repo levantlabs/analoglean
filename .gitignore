@@ -1,0 +1,7 @@
+.lake/
+.venv/
+__pycache__/
+*.pkl
+papers/*.pdf
+papers/*.txt
+user_proofs/

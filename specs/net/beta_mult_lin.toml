@@ -1,0 +1,44 @@
+# Ranges for specs/net/beta_mult.sp under the second device model Level1Lin (gen/net/devmodels/
+# level1lin.py; Lean Net.Dev.Level1Lin.model): beta_mult.toml with mobility linear in T, slope
+# mu_slope (1/K). For the DC and dead-state modules over a device model (BetaMultLin,
+# BetaMultLinDead).
+device_model = "level1lin"
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]
+kappa = 0.001             # V/K
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+mu_slope = 0.005          # 1/K: k = mucox·W/L·(1 - mu_slope·(T - T0))
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+mu_slope = 0.005          # 1/K: k = mucox·W/L·(1 - mu_slope·(T - T0))
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[spec]
+margin = 0.02
+d_min = 0.02
+triode_by_design = []
+
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }
+
+[start]                   # the on-state, for the nominal float solve (the dead state is a solution too)
+G = 0.58
+P = 1.0
+S = 0.08

@@ -1,0 +1,47 @@
+$ ./analog setup --install-elan
+disk: 198.5 GB free in <repo>, about 12.5 GB needed there (Lean toolchain 3.1 GB in <elan-home>, Mathlib archives 0.5 GB in <mathlib-cache>, Mathlib 7.4 GB in .lake, the build 1.4 GB in .lake, Python packages 0.3 GB in .venv)
+time: about 10 minutes on a 4-core / 8-thread laptop (measured) when everything is still to do, most of it the Lean build; this machine has 8 processors
+[1/5] Lean installer (elan): installing elan into <elan-home> with its official command (a few MB; no sudo; --no-modify-path: setup does not edit your shell profile)
+    curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none --no-modify-path
+note: no systemd user scope on this machine: memory is not capped for this command (only a time limit; no address-space limit; scripts/capped.sh)
+info: downloading installer
+    done in 1 s
+[2/5] Lean toolchain leanprover/lean4:v4.36.0: download it with elan, about 3.1 GB into <elan-home>
+info: downloading https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst
+info: installing <elan-home>/toolchains/leanprover--lean4---v4.36.0
+
+leanprover/lean4:v4.36.0 installed - Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+
+    done in 1 min 59 s
+[3/5] Python environment .venv with requirements.txt: create .venv and pip install -r requirements.txt (sympy, numpy, scipy, pytest; about 0.3 GB)
+    done in 20 s
+[4/5] Prebuilt Mathlib (.lake): lake exe cache get: download prebuilt Mathlib (archives of about 0.5 GB into <mathlib-cache>) and unpack it, about 7.4 GB into .lake, 1-2 min
+    (the step's whole output: .lake/analog-setup-mathlib.log)
+    Attempting to download 9117 file(s) from leanprover-community/mathlib4 cache at https://cache.mathlib.org/mathlib4-master
+    Attempting to download 1 file(s) from leanprover-community/mathlib4 cache at https://cache.mathlib.org/mathlib4-master
+    Decompressed 9117 file(s)
+    done in 1 min 48 s
+[5/5] Lean build of the checker: lake build AnalogLean NetCheck netcheck: the longest step, about 7 of the 10 minutes on the reference laptop
+    (the step's whole output: .lake/analog-setup-build.log)
+    100 files done
+    200 files done
+    300 files done
+    316 files done
+    done in 7 min 12 s
+
+note: lean and lake are in <elan-home>/bin, which is not on your PATH. ./analog finds them
+there by itself. To run lake yourself, add this line to your shell profile (~/.profile):
+    export PATH="<elan-home>/bin:$PATH"
+
+Checking the result (./analog doctor):
+ok    lake: Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+ok    Mathlib cache present
+ok    python: 3.12.3
+ok    Python packages (numpy, scipy, sympy)
+ok    Lean checker executable: .lake/build/bin/netcheck (answers for specs/net/ota5_unity.toml)
+ok    ngspice (optional cross-check)
+doctor: ready (./analog prove <deck.sp> <ranges.toml>)
+
+setup: ready in 11 min 24 s. For a first proof (the shipped amplifier example), type:
+
+    ./analog example

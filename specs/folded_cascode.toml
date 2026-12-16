@@ -1,0 +1,85 @@
+# Folded-cascode amplifier: every range the proofs quantify over.
+# Units: µA, V, µS, K (temperatures given here in °C), gain factor k in µA/V².
+
+model = "level1t"
+
+[spec]
+gain_min = 600            # proven small-signal gain lower bound (V/V)
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27                # reference temperature T0 of the process parameters
+
+[supply]
+vdd = [1.75, 1.85]
+
+[bias]
+vcm = [1.05, 1.15]        # input common mode
+vout = [0.635, 0.917]     # output operating range
+
+# Cascode gate biases track temperature: lo <= vb - tc*(T - T0) <= hi.
+[bias.vb2]                # PMOS cascode gate (M5)
+at_ref = [0.373, 0.393]
+tc = 0.001                # V/K
+
+[bias.vb3]                # NMOS cascode gate (M7)
+at_ref = [1.046, 1.066]
+tc = -0.001               # V/K
+
+[load]
+gl = [0, 0.1]             # load conductance, µS
+
+[region]
+margin = 0.02             # required vds - vdsat, V
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at T0
+eta = [0.15, 0.25]        # body-effect slope of the threshold
+kappa = 0.001             # V/K threshold temperature coefficient
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+
+# pol: device polarity; wl: W/L; l: channel length (µm); i: bias current (µA).
+[devices.M1]              # input pair
+pol = "n"
+wl = [45, 55]
+l = [0.45, 0.55]
+i = [90, 110]
+
+[devices.M3]              # PMOS current source
+pol = "p"
+wl = [90, 110]
+l = [0.9, 1.1]
+i = [180, 220]
+
+[devices.M5]              # PMOS cascode
+pol = "p"
+wl = [45, 55]
+l = [0.45, 0.55]
+i = [90, 110]
+
+[devices.M7]              # NMOS cascode
+pol = "n"
+wl = [22.5, 27.5]
+l = [0.45, 0.55]
+i = [90, 110]
+
+[devices.M9]              # NMOS current sink
+pol = "n"
+wl = [18, 22]
+l = [0.9, 1.1]
+i = [90, 110]
+
+[devices.M11]             # tail source
+pol = "n"
+wl = [36, 44]
+l = [0.9, 1.1]
+i = [180, 220]

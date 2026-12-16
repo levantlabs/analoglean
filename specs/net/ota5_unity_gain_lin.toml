@@ -1,0 +1,49 @@
+# Ranges for ota5_unity.sp under the second device model, Level1Lin (gen/net/devmodels/
+# level1lin.py; Lean Net.Dev.Level1Lin.model): mobility linear in T with the slope mu_slope (1/K,
+# a model parameter per polarity), channel-length modulation on vds - vdsat. Otherwise as
+# specs/net/ota5_unity_gain.toml (loop gain at M2.g). Units: µA, V, µS; °C.
+
+device_model = "level1lin"
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]        # body-effect slope of the threshold
+kappa = 0.001             # V/K
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+mu_slope = 0.005          # 1/K: k = mucox·W/L·(1 - mu_slope·(T - T0))
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+mu_slope = 0.005
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[sources.vcm]
+value = [0.80, 1.00]      # V, input common mode
+
+[sources.iref]
+value = [19, 21]          # µA
+
+[spec]
+margin = 0.02             # required vds - vdsat, V
+d_min = 0.02              # required overdrive vgs - vt, V
+triode_by_design = []
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }
+
+[spec.gain]                 # loop gain (return ratio) broken at M2's gate (spec §9)
+break = "M2.g"
+min = 65

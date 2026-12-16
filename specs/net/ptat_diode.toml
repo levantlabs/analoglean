@@ -1,0 +1,48 @@
+# Ranges for ptat_diode.sp (docs/net-checker-spec.md §17). Units: µA, V, µS; temperatures in °C. Process as
+# ota5_unity.toml; the diode law of [diodes.dq] is SPICE's D model (n, xti, eg) without series
+# resistance.
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]
+vt0 = [0.40, 0.45]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.08
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+
+[sources.vdd]
+value = [1.75, 1.85]
+
+[diodes.dq]
+is0_ua = 1e-11            # µA per unit area at T0 (is0_a: amperes)
+n = 1
+xti = 3
+eg = 1.11
+
+[spec]
+margin = 0.02
+d_min = 0.02
+triode_by_design = []
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }
+
+[start]                   # the on-state (from the float model), for the nominal solve
+Y = 1.17
+X = 1.31
+OUT = 0.91
+A = 0.70
+B = 0.70
+C = 0.65
+E = 0.70

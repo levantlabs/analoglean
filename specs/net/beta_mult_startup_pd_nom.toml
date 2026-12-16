@@ -1,0 +1,42 @@
+# Ranges for specs/net/beta_mult_startup_pd.sp: near the nominal point. Width of each parameter
+# as a fraction of its full range (specs/net/beta_mult.toml): T 0.00025, n.mucox 0.00025, n.vt0 0.00025, n.eta 0.00025, p.mucox 0.00025, p.vt0 0.00025, p.eta 1, vdd 0.00025.
+# The states v2 checker (constant centre per leaf) does not close over the full ranges; see
+# docs/net-checker-spec.md §14.14.7.
+
+[temperature]
+lo_c = 26.979375
+hi_c = 27.020625
+ref_c = 27
+
+[process.n]
+mucox = [299.9925, 300.0075]
+vt0 = [0.42499375, 0.42500625]
+eta = [0.1999875, 0.2000125]
+kappa = 0.001
+lambda0 = 0.08
+
+[process.p]
+mucox = [69.99825, 70.00175]
+vt0 = [0.52499375, 0.52500625]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+
+[sources.vdd]
+value = [1.7999875, 1.8000125]
+
+[spec]
+margin = 0.0
+d_min = 0.0
+triode_by_design = []
+
+[states]
+box = [-0.1, 1.95]
+sample_n = 100
+windows = [
+  { G = [0.53, 0.64], P = [1, 1.11], S = [0.02, 0.12], X = [-0.04, 0.06] },
+]
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }

@@ -1,0 +1,28 @@
+# Sizing axes for ota5_unity (gen/net/sizing.py). Widths are gain factors W = W0·(1 + s) at fixed L.
+[[axis]]
+kind = "width"
+name = "s_in"               # input pair M1/M2, one shared variable (matched by design)
+devices = ["M1", "M2"]
+label = "W(M1, M2)"
+region = [-0.5, 0.5]
+centre = 0
+resolution = 0.02
+
+[[axis]]
+kind = "width"
+name = "s_mir"              # mirror M3/M4, one shared variable
+devices = ["M3", "M4"]
+label = "W(M3, M4)"
+region = [-0.5, 0.5]
+centre = 0
+resolution = 0.02
+
+[[axis]]
+kind = "source"
+name = "iref"               # tail reference current: nominal value, with its ±5 % PVT tolerance
+label = "iref"
+unit = "µA"
+tol = 0.05
+region = [10, 30]
+centre = 20
+resolution = 0.5

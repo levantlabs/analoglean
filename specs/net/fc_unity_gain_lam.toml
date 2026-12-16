@@ -1,0 +1,46 @@
+# Copy of specs/net/fc_unity_gain.toml with lambda0 ranged ±10 % for both polarities (spec §4.2).
+# Gain: sampled minimum 1261.00 over 10,000 samples with the lambda0 ranges (min falls
+# with lambda0 at its high end); min = 845 is about 67 % of it.
+# Ranges for fc_unity.sp. Units: µA, V, µS; temperatures in °C (converted to K by +273.15).
+# Process and temperature as in specs/folded_cascode.toml.
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]        # body-effect slope of the threshold
+kappa = 0.001             # V/K
+lambda0 = [0.072, 0.088]   # µm/V; ranged ±10 % around 0.08 (lambda = lambda0 / L)
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = [0.09, 0.11]     # ranged ±10 % around 0.10
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[sources.vcm]
+value = [0.90, 1.00]      # V, input common mode
+
+[sources.iref]
+value = [19, 21]          # µA
+
+[spec]
+margin = 0.02             # required vds - vdsat, V
+d_min = 0.02              # required overdrive vgs - vt, V
+triode_by_design = ["MB7a"]
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }
+
+[spec.gain]                 # loop gain (return ratio) broken at M2's gate (spec §9)
+break = "M2.g"
+min = 845

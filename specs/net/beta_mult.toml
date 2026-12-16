@@ -1,0 +1,43 @@
+# Ranges for specs/net/beta_mult.sp and specs/net/beta_mult_startup.sp (self-biased beta-multiplier
+# reference, without and with a startup circuit). Process, temperature and supply as
+# specs/net/cmos_latch.toml.
+# Status (2026-12-10): AnalogLeanCerts/BetaMult.lean proves the on-state (dc: a DC solution in a
+# window, isolated, over the full ranges); other DC states are not excluded (no [states] claim).
+# Float measurements (Python reference, 300 parameter points): with startup, exactly one DC
+# solution in [-0.1, 1.95] V at every point (on-state G 0.52-0.64, P 0.92-1.15, S 0.04-0.13,
+# X 0.05-0.09 V); without startup, the on-state plus the dead set {S = 0, M1-M4 off}, a continuum
+# under the Level-1 model. The states checks (v1, v2) do not close over these ranges yet.
+# Candidate on-window: { G = [0.3, 0.86], P = [0.55, 1.55], S = [0.01, 0.15], X = [-0.1, 0.2] }.
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]
+kappa = 0.001             # V/K
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[spec]                    # not read by the states checks (§14.2 minimal spec, §14.14 none);
+                          # shared by both decks, so no device list
+margin = 0.02
+d_min = 0.02
+triode_by_design = []
+
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }

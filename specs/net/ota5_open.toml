@@ -1,0 +1,56 @@
+# Ranges for ota5_open.sp (open loop, output-forced solve: docs/net-checker-spec.md §12).
+# Process and temperature as in specs/folded_cascode.toml.
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]        # body-effect slope of the threshold
+kappa = 0.001             # V/K
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[sources.vinp]
+value = [0.80, 1.00]      # V, input common mode
+
+[sources.vinn]
+value = [0.80, 1.00]      # V, input common mode
+
+[sources.iref]
+value = [19, 21]          # µA
+
+[spec]
+margin = 0.02             # required vds - vdsat, V
+d_min = 0.02              # required overdrive vgs - vt, V
+triode_by_design = []
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }
+
+[solve]                     # output forced over a swing; the value of vinp is solved for
+# swing: the sampled swing valid at every PVT point, [0.650, 1.520] V (float samples,
+# forced inputs), shrunk by 10 % at each end. Gain: sampled minimum 97.12 over PVT x this swing;
+# min = 68 is about 70 % of it. Sampled |vinp - vinn| <= 5.36 mV.
+free = "vinp"
+ref = "vinn"
+force = { node = "OUT", value = [0.74, 1.43] }
+offset_max = 0.01
+
+[spec.gain]                 # DC gain vinp -> OUT at the forced operating point (vinn held)
+from = "vinp"
+to = "OUT"
+min = 68

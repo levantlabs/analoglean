@@ -1,0 +1,53 @@
+name = "AnalogLean"
+defaultTargets = ["AnalogLean"]
+
+[[lean_lib]]
+name = "AnalogLean"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "AnalogLeanTests"
+
+[[lean_lib]]
+name = "NetCheck"
+
+[[lean_lib]]
+name = "NetCheckTests"
+
+# Generated per-circuit theorem files (python -m gen.net.cli prove, states, states3, confine,
+# dead). Not a default target. `native_decide` is used in this library, in
+# AnalogLeanCertsSharded and in NetCheckTests; AnalogLean, AnalogLeanTests and NetCheck do not
+# use it.
+[[lean_lib]]
+name = "AnalogLeanCerts"
+
+# Sharded certificate modules (63 parts and about 32 min of Lean for BetaMultStartupPdStates):
+# their own library, so `lake build AnalogLeanCerts` and `./analog` stay fast. Acceptance builds
+# both. The modules keep their names under AnalogLeanCerts/.
+[[lean_lib]]
+name = "AnalogLeanCertsSharded"
+
+# The PVT-box checker as an executable for the search (`lake exe pvtcheck gain|dc FILE`): the
+# Lean checker `NetCheck.Dev.FitPVT`, compiled, against the inputs in `PvtCheck/Inputs.lean`
+# (written by the generator). Not a theorem; no module imports it.
+[[lean_lib]]
+name = "PvtCheck"
+
+[[lean_exe]]
+name = "pvtcheck"
+root = "PvtCheck.Main"
+
+# The Lean checker as a resident process for the search (`lake exe netcheck`, protocol in
+# gen/net/leanexe.py): elaborates the theorem module's input text and runs the compiled
+# NetCheck checks. Outside NetCheck/ (it uses `Lean` and `unsafe`). Not a theorem.
+[[lean_lib]]
+name = "NetCheckExe"
+
+[[lean_exe]]
+name = "netcheck"
+root = "NetCheckExe.Main"
+supportInterpreter = true

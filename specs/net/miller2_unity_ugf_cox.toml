@@ -1,0 +1,56 @@
+# Ranges for Miller2UnityUgfCox (stage S2: Meyer gate capacitance by region, spec §13.10):
+# miller2_unity_ugf.toml plus cox; min_hz raised from 11.5 to 13 MHz. Not because the capacitance
+# raised the UGF (the Meyer capacitance lowers the sampled minimum, to 15.90 MHz): the S1 target
+# was set loosely, the S2 target closer to the sampled minimum.
+# Process and temperature as in specs/folded_cascode.toml.
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]        # body-effect slope of the threshold
+kappa = 0.001             # V/K
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+cgso = 0.25e-15           # F per µm of gate width (overlap, §13.2)
+cgdo = 0.25e-15
+cox = 8.4e-15             # F/µm² gate oxide (S2 intrinsic gate capacitance, spec §13.10)
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+cgso = 0.25e-15
+cgdo = 0.25e-15
+cox = 8.4e-15             # F/µm² gate oxide (S2 intrinsic gate capacitance, spec §13.10)
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[sources.vcm]
+value = [0.80, 1.00]      # V, input common mode
+
+[sources.iref]
+value = [19, 21]          # µA
+
+[spec]
+margin = 0.02             # required vds - vdsat, V
+d_min = 0.02              # required overdrive vgs - vt, V
+triode_by_design = []
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }
+
+[spec.gain]                 # loop gain (return ratio) broken at M1's gate (spec §9)
+break = "M1.g"
+min = 4000                  # sampled minimum of the float loop gain 5,769 (2,000 PVT samples)
+
+[spec.ugf]                  # |T(jω)| >= 1 for every f <= min_hz (spec §13)
+break = "M1.g"
+min_hz = 13e6             # sampled minimum UGF 15.90 MHz with Meyer + overlap caps (float, 2,000 PVT samples)

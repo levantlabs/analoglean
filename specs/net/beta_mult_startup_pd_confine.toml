@@ -1,0 +1,42 @@
+# Ranges for specs/net/beta_mult_startup_pd.sp with the confinement claim (no DC solution in the
+# search box with the output node G outside the region), full ranges as
+# specs/net/beta_mult_startup_pd.toml. Measured (Python reference, 2026-12-11): the NCF certificate
+# has 8 parameter leaves (temperature slices of 20.6 °C), 101,658 nodes, 1.88 MB; the lower face
+# 0.30 is just below the minimum NMOS threshold (vt0 0.40 V at 125 °C: 0.302 V); float on-state
+# G 0.515-0.643 V over 756 points.
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]
+kappa = 0.001             # V/K
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[spec]                    # not read by the states checks (§14.2 minimal spec, §14.14 none);
+margin = 0.02
+d_min = 0.02
+triode_by_design = ["M5", "MS"]
+
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }
+
+[confine]
+box = [-0.1, 1.95]                 # V, every node
+region = { G = [0.30, 0.75] }      # the confined node; the other nodes take the box interval

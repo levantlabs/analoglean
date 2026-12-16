@@ -1,0 +1,9 @@
+# Tested versions (Python 3.12, 2026-12-10); newer releases are likely to work but are untested.
+sympy==1.14.0
+numpy==2.5.5
+scipy==1.18.1
+pytest==9.2.0
+
+# silk (gen/net/silk_import.py) is NOT a dependency of this environment: the front end runs it
+# in a separate interpreter named by SILK_PYTHON, else the current interpreter if it can import
+# silk; no other location is searched. Tests that need silk skip only when neither exists.

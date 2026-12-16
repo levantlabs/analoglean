@@ -1,0 +1,31 @@
+# Device models the silk front end (gen/net/silk_import.py) understands.
+#
+# Key: the model name as written on a MOS card of the deck. `silk` is the PDK device model silk
+# resolves it to (checked against what silk reports), `pol` the polarity, `tech` the entry of
+# the ranges file (`[process.<tech>]`) that supplies every process value of such a device.
+# The ranges file's own `[models]` table must agree on the polarity.
+# Only connectivity, W, L and m are taken from a card; see silk_import.py for the parameters
+# that are ignored (AD AS PD PS) and rejected (everything else).
+
+[pdk]
+name = "sky130"
+
+[models.nfet_01v8]
+silk = "sky130_fd_pr__nfet_01v8"
+pol = "n"
+tech = "n"
+
+[models.pfet_01v8]
+silk = "sky130_fd_pr__pfet_01v8"
+pol = "p"
+tech = "p"
+
+[models.sky130_fd_pr__nfet_01v8]
+silk = "sky130_fd_pr__nfet_01v8"
+pol = "n"
+tech = "n"
+
+[models.sky130_fd_pr__pfet_01v8]
+silk = "sky130_fd_pr__pfet_01v8"
+pol = "p"
+tech = "p"

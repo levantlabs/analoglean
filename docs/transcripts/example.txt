@@ -1,0 +1,48 @@
+$ ./analog example
+note: no systemd user scope on this machine: memory is not capped for this command (only a time limit; address space 12G + 64G per process; scripts/capped.sh)
+== search and certificate (untrusted search; each sub-box judged by the gate named below)
+prove: silk cross-check: skipped (silk is not available: optional second deck reader, not published); the deck was read by the project's reader only
+search specs/net/ota5_unity.sp specs/net/ota5_unity.toml T=[-40.00, 125.00] C rule=tight theta_column=True aux=True quad=True target margin +1.0 mV jobs=4
+search: 16 tasks after 15 boxes in the main process
+search done: leaves 34, boxes tried 67, open 0, covered 100.0000 %, wall 2.6 s, cpu 1.7 s (of which Lean gate (wall) 7.3 s)
+  total ops 0, ops/leaf 0
+  splits: region 12 (of which ambiguous on the centre forms 0), contraction 21, self-map 0, spec 0, no-solve 0; float-accepted leaves rejected by the gate (lean): 0
+  certificate written to /tmp/tmpk7zp54bg/cert.json
+  claim written to /tmp/tmpk7zp54bg/cert.json.claim.json (Lean checker: certificate accepted with it)
+prove: gate: Lean checker accepts the certificate (nc1, 34 leaves) with the claim
+  gate: Lean checker EVAL of the module's checked expressions: ok
+prove: wrote user_proofs/Ota5Unity.lean (27043 bytes, 34 leaves, search 5.3 s, total 7.4 s)
+  A      window [0.9908, 1.2899] V  isolation radius 0.000168 V
+  P      window [0.1548, 0.5261] V  isolation radius 0.000340 V
+  OUT    window [0.7874, 1.0172] V  isolation radius 0.000317 V
+  VBN    window [0.3992, 0.5995] V  isolation radius 0.000028 V
+  spec: every MOS not exempt has vds - vdsat >= 0.02 V and vgs - vt >= 0.02 V; exempt (triode_by_design): none
+  model: level1t (the reference level-1 model), hand-entered ranges (ota5_unity.toml); not fitted to a PDK, not a statement about silicon
+== Lean check and audit of user_proofs/Ota5Unity.lean
+   building what the file imports: NetCheck AnalogLean.Net.Sound
+
+/-- The ranges contain a parameter point, and for every parameter point in the ranges the circuit
+has a DC solution that meets the spec, isolated within the claimed radius at every node.
+Other DC solutions outside the isolation radius are not excluded (a self-biased circuit may have dead states).
+Devices exempt from the saturation requirement (declared triode by design): none. -/
+theorem dc :
+    (∃ p : Net.Params 3, p.In ranges) ∧
+    ∀ p : Net.Params 3, p.In ranges → ∃ v : Fin 4 → ℝ,
+      Net.IsDCSolution netlist p v ∧ Net.MeetsSpec netlist spec p v ∧
+      ∀ v' : Fin 4 → ℝ, Net.IsDCSolution netlist p v' →
+        (∀ i, |v' i - v i| ≤ (spec.rad i : ℝ)) → v' = v
+
+PROVEN in Lean for every parameter point of the ranges: user_proofs/Ota5Unity.lean
+Result: theorem dc; device model level1t.
+Audited: generated-file shape, statement template, and axioms: the three standard ones plus
+this file's own native_decide axioms, 1 (one per compiled check of a certificate or of a part of it).
+Trust: the Lean kernel AND Lean's compiler, interpreter and runtime, which evaluate the
+certificate checks under native_decide; here the checker's code is run by Lean's interpreter (NetCheck is not precompiled).
+This run is not a kernel-only proof (./analog signoff <Name> is, for a committed module of a kind it supports).
+Audit command: ./analog check user_proofs/Ota5Unity.lean
+About: the project's transistor model (level1t) with the ranges of ota5_unity.toml
+(hand-entered values, not fitted to a foundry model). Not a statement about silicon.
+
+What was proven: The ranges contain a parameter point, and for every parameter point in the ranges the circuit has a DC solution that meets the spec, isolated within the claimed radius at every node.
+Device model: level1t (the project's transistor model, with hand-entered values, not fitted to a foundry model; not a statement about silicon).
+Theorem file: user_proofs/Ota5Unity.lean (theorem dc)

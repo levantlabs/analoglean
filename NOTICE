@@ -1,0 +1,19 @@
+AnalogLean
+Copyright 2026 Levant Labs
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It builds on Lean 4 and Mathlib (Apache License 2.0), which are fetched at build time and
+are not part of this distribution. The ngspice cross-checks call an ngspice binary installed
+by the user; no ngspice code is included. Generated files under AnalogLeanCerts/ carry no
+license headers; they are covered by this license as part of the work.
+
+Some data files are derived from the SkyWater SKY130 open-source process design kit (Copyright
+2020 The SkyWater PDK Authors, Apache License 2.0). The fitted device tables in
+specs/net/ota5_unity_fit_tt27.toml and specs/net/ota5_unity_w7x_pvt_fit.toml, the copies of
+those tables embedded in the theorem modules generated from them
+(AnalogLeanCerts/Ota5UnityFitGainTt27.lean, AnalogLeanCerts/Ota5UnityW7Pvt.lean and
+AnalogLeanCerts/Ota5UnityW7PvtGain/), and the logs under specs/net/ota5_unity_w7x_pvt_evidence/
+are derived from ngspice simulation of the SKY130 device models. The SHA-256 values these files
+record identify the SKY130 library files that were used. No file of the PDK is included in this
+distribution; the commands that need it read a copy the user installs and names with PDK_ROOT.

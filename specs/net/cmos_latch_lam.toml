@@ -1,0 +1,44 @@
+# Ranges for cmos_latch.sp with lambda0 ranged per polarity: all DC states (spec §14.14, states
+# v2). Same as specs/net/cmos_latch.toml except lambda0 (n [0.06, 0.10], p [0.08, 0.12]).
+# Module: AnalogLeanCerts/CmosLatchStatesLam.lean (`cli states --v2 --lean`, 2007 parameter leaves;
+# --lean-sample and --lean-spice pass).
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]
+kappa = 0.001             # V/K
+lambda0 = [0.06, 0.10]   # ranged
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = [0.08, 0.12]
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[spec]                    # not read by the v2 states check (§14.14 has no spec)
+margin = 0.0
+d_min = 0.0
+triode_by_design = ["MN1", "MP1", "MN2", "MP2"]
+
+# Search box for every node and one window per DC state (V).
+[states]
+box = [-0.1, 1.95]
+windows = [
+  { X = [1.2, 1.95], Y = [-0.1, 0.6] },      # X high, Y low
+  { X = [-0.1, 0.6], Y = [1.2, 1.95] },      # X low, Y high
+  { X = [0.61, 1.19], Y = [0.61, 1.19] },    # metastable symmetric point
+]
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }

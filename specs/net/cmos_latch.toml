@@ -1,0 +1,45 @@
+# Ranges for cmos_latch.sp: all DC states (spec §14.14, states v2). Process and temperature as
+# specs/net/latch.toml (and specs/net/ota5_unity.toml).
+# Proven with states v2 (`cli states --draft --v2`): AnalogLeanCerts/CmosLatchStates.lean.
+# The v1 check (§14.1–§14.13) does not close here: in the two stable states the conducting
+# PMOS/NMOS sits at vds = 0 exactly, and v1's §6 DC record needs a strict region guard.
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]
+kappa = 0.001             # V/K
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[spec]                    # not read by the v2 states check (§14.14 has no spec)
+margin = 0.0
+d_min = 0.0
+triode_by_design = ["MN1", "MP1", "MN2", "MP2"]
+
+# Search box for every node and one window per DC state (V).
+[states]
+box = [-0.1, 1.95]
+windows = [
+  { X = [1.2, 1.95], Y = [-0.1, 0.6] },      # X high, Y low
+  { X = [-0.1, 0.6], Y = [1.2, 1.95] },      # X low, Y high
+  { X = [0.61, 1.19], Y = [0.61, 1.19] },    # metastable symmetric point
+]
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }

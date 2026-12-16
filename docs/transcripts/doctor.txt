@@ -1,0 +1,9 @@
+$ ./analog doctor
+ok    lake: Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+ok    Mathlib cache present
+ok    python: 3.12.3
+ok    Python packages (numpy, scipy, sympy)
+ok    Lean checker executable: .lake/build/bin/netcheck (answers for specs/net/ota5_unity.toml)
+ok    ngspice (optional cross-check)
+ok    memory cap available
+doctor: ready (./analog prove <deck.sp> <ranges.toml>)

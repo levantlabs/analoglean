@@ -1,0 +1,47 @@
+# Copy of specs/net/ota5_unity.toml with a vt0 offset of ±2 mV on the input pair M1, M2 (spec §16.3;
+# DC check only; conformance vectors NetCheckTests/Ranged.lean).
+# Ranges for ota5_unity.sp. Units: µA, V, µS; temperatures in °C (converted to K by +273.15).
+# Process and temperature as in specs/folded_cascode.toml.
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]        # body-effect slope of the threshold
+kappa = 0.001             # V/K
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[sources.vcm]
+value = [0.80, 1.00]      # V, input common mode
+
+[sources.iref]
+value = [19, 21]          # µA
+
+[spec]
+margin = 0.02             # required vds - vdsat, V
+d_min = 0.02              # required overdrive vgs - vt, V
+triode_by_design = []
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }
+
+[devices.M1]
+dvt0 = [-0.002, 0.002]
+
+[devices.M2]
+dvt0 = [-0.002, 0.002]

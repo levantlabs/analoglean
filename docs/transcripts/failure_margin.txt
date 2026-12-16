@@ -1,0 +1,16 @@
+$ ./analog prove specs/net/ota5_unity.sp <dir>/ota5_unity_m100.toml --jobs 1 --time-cap 1
+== search and certificate (untrusted search; each sub-box judged by the gate named below)
+prove: silk cross-check: passed (second reader agrees)
+search specs/net/ota5_unity.sp <dir>/ota5_unity_m100.toml T=[-40.00, 125.00] C rule=tight theta_column=True aux=True quad=True target margin +1.0 mV jobs=1
+search: 1 tasks after 0 boxes in the main process
+search done: leaves 17, boxes tried 55, open 22, covered 0.7844 %, wall 1.0 s, cpu 0.3 s (of which Lean gate (wall) 0.7 s)
+  total ops 0, ops/leaf 0
+  splits: region 3 (of which ambiguous on the centre forms 0), contraction 2, self-map 0, spec 33, no-solve 0; float-accepted leaves rejected by the gate (lean): 0
+  certificate written to /tmp/tmpavik0_kj/cert.json
+prove: search did not cover the ranges (uncovered boxes remain) within 1 s; no Lean written
+prove: covered 0.78 % with 17 leaves; splits by the check that failed: spec (windows, margin, overdrive) 33, region guard 3, contraction 2
+prove: --time-cap raises the limit
+prove: VIOLATED at p = {n.mucox=270, n.vt0=0.45, n.eta=0.221773, p.mucox=67.1669, p.vt0=0.528608, p.eta=0.225132, T=233.15, vdd=1.76222, vcm=0.8, iref=19.7458}: M5 vds - vdsat = 0.0931043 V vs >= 0.1 V (float model; ngspice at that point: 0.0931043 V)
+
+NOT PROVEN (exit 3): no theorem file was written. The report above says why.
+(Exit 3: a parameter point violating the spec was found on the float model.)

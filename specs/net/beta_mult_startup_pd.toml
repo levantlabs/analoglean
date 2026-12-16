@@ -1,0 +1,38 @@
+# Ranges for specs/net/beta_mult.sp and specs/net/beta_mult_startup.sp (self-biased beta-multiplier
+# reference, without and with a startup circuit). Process, temperature and supply as
+# specs/net/cmos_latch.toml.
+# Ranges of specs/net/beta_mult.toml for the deck with the one-sided pull-down startup
+# (specs/net/beta_mult_startup_pd.sp). M5 (triode, holds X low) and MS (cutoff at the on-state)
+# are exempt from the saturation spec.
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]
+kappa = 0.001             # V/K
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[spec]                    # not read by the states checks (§14.2 minimal spec, §14.14 none);
+margin = 0.02
+d_min = 0.02
+triode_by_design = ["M5", "MS"]
+
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }

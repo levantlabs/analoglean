@@ -1,0 +1,2 @@
+draws 314, kept 300, rejected 14 (4.5 %); replay matches genB_hold.pkl keys: True
+expected keep fraction 0.9973^10 = 0.9733; vertex Mahalanobis radius 3*sqrt(10) = 9.49

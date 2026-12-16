@@ -1,0 +1,45 @@
+# Base ranges for the gain-target sizing box of ota5_unity: ota5_unity.toml (PVT) plus the
+# loop gain >= 88 (broken at M2's gate). Not loaded directly: `python -m gen.net.sizing` writes the
+# ranges file the theorem uses (sizing variables as [params]/[devices] gain factors, iref nominal).
+
+[temperature]
+lo_c = -40
+hi_c = 125
+ref_c = 27
+
+[process.n]
+mucox = [270, 330]        # µA/V²
+vt0 = [0.40, 0.45]        # V at ref_c
+eta = [0.15, 0.25]        # body-effect slope of the threshold
+kappa = 0.001             # V/K
+lambda0 = 0.08            # µm/V; lambda = lambda0 / L
+
+[process.p]
+mucox = [63, 77]
+vt0 = [0.50, 0.55]
+eta = [0.15, 0.25]
+kappa = 0.001
+lambda0 = 0.10
+
+[sources.vdd]
+value = [1.75, 1.85]      # V
+
+[sources.vcm]
+value = [0.80, 1.00]      # V, input common mode
+
+[sources.iref]
+value = [19, 21]          # µA
+
+[spec]
+margin = 0.02             # required vds - vdsat, V
+d_min = 0.02              # required overdrive vgs - vt, V
+triode_by_design = []
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }
+
+[spec.gain]                 # loop gain (return ratio) broken at M2's gate (spec §9)
+break = "M2.g"
+min = 88                    # float minimum over PVT corners: 97.7 at the nominal sizing, 88.5 at
+                            # W(M1,M2) -10 % with iref 22 µA, 56.9 at -50 % with 30 µA

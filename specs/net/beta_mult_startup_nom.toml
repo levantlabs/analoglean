@@ -1,0 +1,45 @@
+# Ranges for specs/net/beta_mult_startup.sp: near-point corner (nominal).
+# Near-point corner: every parameter box is about 1/10,000 to 1/25,000 of the full ranges' widths
+# (specs/net/beta_mult.toml); a corner theorem, not a range theorem. The full ranges do not
+# close: interval enclosures of the one-node equation at G lose most of their size to
+# cancellation (see specs/net/beta_mult_startup.sp), so the states v2 self-map needs parameter
+# boxes about this small.
+
+[temperature]
+lo_c = 26.997
+hi_c = 27.003
+ref_c = 27
+
+[process.n]
+mucox = [299.997, 300.003]
+vt0 = [0.424997, 0.425003]
+eta = [0.199997, 0.200003]
+kappa = 0.001
+lambda0 = 0.08
+
+[process.p]
+mucox = [69.9993, 70.0007]
+vt0 = [0.524997, 0.525003]
+eta = [0.199997, 0.200003]
+kappa = 0.001
+lambda0 = 0.10
+
+[sources.vdd]
+value = [1.799997, 1.800003]
+
+[spec]
+margin = 0.0
+d_min = 0.0
+triode_by_design = []
+
+[states]
+box = [-0.1, 1.95]
+# 100 parameter points for `states --lean-sample` (about 1.5 s per point on this deck)
+sample_n = 100
+windows = [
+  { G = [0.53, 0.63], P = [1.01, 1.11], S = [0.02, 0.12], X = [0.00, 0.10] },
+]
+
+[models]
+nfet_01v8 = { pol = "n" }
+pfet_01v8 = { pol = "p" }

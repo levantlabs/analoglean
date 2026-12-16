@@ -1,0 +1,228 @@
+#!/usr/bin/env bash
+# One front door for users: netlist + ranges in, a Lean-checked theorem (or a failure report) out.
+#
+#   ./analog setup [--check] [--install-elan] [--jobs N] [--verbose]
+#                                                after cloning: download and build what is needed
+#                                                (--check: only report what is missing)
+#   ./analog example                             a first proof: the shipped amplifier example
+#   ./analog doctor                              what is installed, what is missing
+#   ./analog prove <deck.sp> <ranges.toml> [-o File.lean] [--jobs N] [--time-cap S]
+#        [--tighten [--budget SECONDS] [--write-ranges FILE]]   raise the bound to what closes
+#                                                search, write the theorem file, check it in Lean
+#   ./analog check <Name|File.lean>              re-check a theorem file in Lean, print its statement
+#   ./analog signoff <Name>                      prove a committed module (AnalogLeanCerts/<Name>.lean)
+#                                                again with the Lean kernel only (slow)
+#   ./analog list                                the committed theorems
+#
+#
+# Needs: elan/lake on PATH or in ~/.elan/bin, the Python venv (.venv) with requirements.txt
+# installed, Mathlib's cache in .lake, and for `prove` the Lean checker executable
+# (.lake/build/bin/netcheck from `lake build netcheck`, or NETCHECK_EXE). `setup` provides
+# them (scripts/setup.sh) and `doctor` checks each.
+# Memory: heavy steps run under scripts/capped.sh (a systemd scope, or without user systemd its
+# ulimit/timeout fallback, with a note).
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+CALLER="$PWD"
+CALLER_PATH="$PATH"
+# elan's directory: ~/.elan unless ELAN_HOME names another (elan's own variable)
+PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
+# elan's official install command (no sudo; into ~/.elan). Printed by doctor and setup; run
+# only by `setup --install-elan`.
+ELAN_INSTALL="curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none"
+# the shipped example of `./analog example` (the one doctor sends to the checker)
+EXAMPLE_DECK="$ROOT/specs/net/ota5_unity.sp"; EXAMPLE_RANGES="$ROOT/specs/net/ota5_unity.toml"
+PY="$ROOT/.venv/bin/python"
+# no __pycache__ in the tree (a .pyc holds the checkout's absolute path); the isolated runs
+# (`-I`, which ignores this variable) pass -B as well
+export PYTHONDONTWRITEBYTECODE=1
+# the search's gate is the Lean checker executable (gen/net/leanexe.py): this tree's build
+# unless the caller names another
+export NETCHECK_EXE="${NETCHECK_EXE:-$ROOT/.lake/build/bin/netcheck}"
+
+say() { printf '%s\n' "$*" >&2; }
+die() { say "analog: $*"; exit 2; }
+abspath() { case "$1" in /*) printf '%s\n' "$1" ;; *) printf '%s\n' "$CALLER/$1" ;; esac; }
+
+# run <command...>: under scripts/capped.sh (systemd scope, else its ulimit/timeout fallback).
+# Its stderr is also kept: when the command fails because a thread or process could not be
+# created, one line names the limits in force (scripts/caplib.sh). Without a systemd scope
+# cap_announce (called once by each command that runs capped steps) sets the address-space
+# allowance for this machine's processors and says in one line that memory is not capped.
+. "$ROOT/scripts/caplib.sh"
+run() {
+  local rc=0 log; log="$(mktemp)"
+  { ( cap_guard "$ROOT/scripts/capped.sh" "$@" ) 2>&1 1>&3 | tee "$log" >&2 || rc=$?; } 3>&1
+  [ $rc -eq 0 ] || cap_limit_hint "$log" >&2
+  rm -f "$log"; return $rc
+}
+
+need_tools() {
+  command -v lake >/dev/null 2>&1 || die "lake not found: run ./analog setup (it says how to install elan, the Lean installer; ./analog doctor lists every check)"
+  [ -x "$PY" ] || die "no Python venv at .venv: run ./analog setup (or: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt)"
+}
+
+# doctor_run [quiet]: every prerequisite of `./analog prove`, checked the way it is used. Prints
+# one line each (with `quiet` only the MISSING lines); status 1 when something is missing.
+doctor_run() {
+  local quiet="${1:-}" bad=0 v want out line
+  note() { [ -n "$quiet" ] || say "$*"; }
+  want="$(sed -n '1s/.*:v//p' "$ROOT/lean-toolchain")"
+  if command -v lake >/dev/null 2>&1; then
+    v="$(cd "$ROOT" && lake --version 2>/dev/null | head -1)"
+    case "$v" in
+      *"Lean version $want"*) note "ok    lake: $v" ;;
+      *) say "MISSING the pinned toolchain: lake reports '$v' in $ROOT, lean-toolchain pins Lean $want (elan toolchain install $(head -1 "$ROOT/lean-toolchain"); remove any elan override)"; bad=1 ;;
+    esac
+    command -v lean >/dev/null 2>&1 || { say "MISSING lean (the checker executable starts it): install elan, which puts lean and lake into ~/.elan/bin"; bad=1; }
+  else say "MISSING lake: install elan: $ELAN_INSTALL (it puts lean and lake into ~/.elan/bin and adds that to PATH in ~/.profile: open a new login shell or source ~/.profile before running lake yourself)"; bad=1; fi
+  if [ -f "$ROOT/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean" ]; then note "ok    Mathlib cache present"
+  else say "MISSING Mathlib cache (in $ROOT run: lake exe cache get   # about 7 GB)"; bad=1; fi
+  if [ -x "$PY" ]; then
+    out="$( cd "$ROOT" && "$PY" -m gen.net.doctor 2>&1 )" || bad=1
+    while IFS= read -r line; do
+      case "$line" in
+        MISSING*) say "$line" ;;
+        "ok   "*|"note "*) note "$line" ;;
+        *) [ -z "$line" ] || { say "MISSING a working Python check (python -m gen.net.doctor): $line"; bad=1; } ;;
+      esac
+    done <<<"$out"
+  else say "MISSING .venv (in $ROOT run: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt)"; bad=1; fi
+  if command -v ngspice >/dev/null 2>&1; then note "ok    ngspice (optional cross-check)"
+  else note "note  ngspice not found (only the optional cross-check needs it)"; fi
+  if systemd-run --user --scope --quiet --collect true >/dev/null 2>&1; then note "ok    memory cap available"
+  elif [ -z "${ANALOG_FROM_SETUP:-}" ]; then   # (setup has said it already, for its own steps)
+    note "note  no systemd user scope on this machine: memory is not capped (prove and check run with a time limit and an address space of ${CAP_MEM:-12G} + ${CAP_MAPPED:-$(cap_default_mapped)} per process; scripts/capped.sh)"; fi
+  return $bad
+}
+
+# statement <file>: the doc comment and statement of each result theorem of a generated file.
+statement() {
+  "$PY" -I -B - "$1" <<'EOF'
+import re, sys
+text = open(sys.argv[1]).read()
+skip = {"checked", "gchecked", "fchecked", "uchecked", "pchecked", "schecked", "xchecked"}
+for m in re.finditer(r"(/--(?:(?!-/).)*-/\n)?theorem (\w+) :(.*?):=", text, flags=re.S):
+    if m.group(2) in skip:
+        continue
+    if m.group(1):
+        print(m.group(1).strip())
+    print(f"theorem {m.group(2)} :{m.group(3).rstrip()}\n")
+EOF
+}
+
+resolve() {  # a module name or a path -> absolute path of the .lean file
+  if [ -f "$ROOT/AnalogLeanCerts/$1.lean" ]; then printf '%s\n' "$ROOT/AnalogLeanCerts/$1.lean"
+  elif [ -f "$(abspath "$1")" ]; then abspath "$1"
+  else die "no such theorem file or committed module: $1 (see ./analog list)"; fi
+}
+
+lean_check() {  # <file>: build what it imports, check the file in Lean AND audit it
+  # (scripts/audit_one.py: generated-file shape and statement template, no binders, and
+  # `#print axioms` of each result: the three standard axioms plus at most the module's own
+  # native_decide axiom). A file that merely compiles (sorry, a local axiom, an extra
+  # declaration, a weakened statement) fails here. lake's per-file "imports Mathlib ... module
+  # system" warnings are cosmetic: the build's output is shown only when it fails.
+  # Order (scripts/audit_one.py audit): the file's shape, its imports and its kind are checked
+  # from the text first; only then are its imports built and the file given to Lean. All of it
+  # is one command under the cap (the Python steps too), and Lean's output goes to a file.
+  ( cd "$ROOT" && run "$PY" -I -B "$ROOT/scripts/audit_one.py" audit "$1" )
+}
+
+# footer <file> [ranges]: the lines under a verdict: the result, what was audited, what the
+# proof rests on (the number of compiled checks is counted in the file, and how they are
+# evaluated is read from lakefile.toml: gen/net/trust.py) and, with a ranges file, what the
+# theorem is about.
+footer() { ( cd "$ROOT" && "$PY" gen/net/trust.py footer "$@" ); }
+
+# The Python integer checker is DEPRECATED (user ruling 2026-12-14) and decides nothing: the
+# Lean checker executable is the only gate. Selecting it is refused before any command runs.
+if [ "${ANALOG_GATE:-lean}" = python-reference ]; then
+  say "analog: ANALOG_GATE=python-reference is refused (exit 7): the Python integer checker is DEPRECATED and decides nothing; the Lean checker executable is the only gate. Unset ANALOG_GATE."
+  exit 7
+fi
+cmd="${1:-help}"; [ $# -gt 0 ] && shift
+case "$cmd" in
+  doctor)
+    if doctor_run; then say "doctor: ready (./analog prove <deck.sp> <ranges.toml>)"; exit 0
+    elif [ -n "${ANALOG_FROM_SETUP:-}" ]; then say "doctor: NOT ready (MISSING lines above)"; exit 1
+    else say "doctor: NOT ready. ./analog setup does the installing, downloading and building; a MISSING line about anything else names its own fix"; exit 1; fi ;;
+  setup)
+    ANALOG_ROOT="$ROOT" ANALOG_ELAN_INSTALL="$ELAN_INSTALL" ANALOG_CALLER_PATH="$CALLER_PATH" \
+      ANALOG_CALLER_DIR="$CALLER" exec bash "$ROOT/scripts/setup.sh" "$@" ;;
+  example) exec "$ROOT/analog" prove --example "$@" ;;
+  list)
+    # per module: result theorems, device model, number of compiled checks (native_decide,
+    # counted in the file and its parts) and the state of its kernel sign-off stamp
+    [ -x "$PY" ] || PY=python3
+    ( cd "$ROOT" && "$PY" gen/net/trust.py list ) ;;
+  prove)
+    need_tools
+    # --example: the shipped example, no path typed; the module goes to user_proofs/
+    example=no
+    if [ "${1:-}" = --example ]; then example=yes; shift; set -- "$EXAMPLE_DECK" "$EXAMPLE_RANGES" "$@"; fi
+    [ $# -ge 2 ] || die "usage: ./analog prove <deck.sp> <ranges.toml> [-o File.lean] [--jobs N] [--time-cap S] [--tighten [--budget S] [--write-ranges FILE]]   (or: ./analog prove --example)"
+    deck="$(abspath "$1")"; ranges="$(abspath "$2")"; shift 2
+    out=""; jobs=4; extra=(); tighten=no; wr=""
+    while [ $# -gt 0 ]; do case "$1" in
+      -o) out="$(abspath "$2")"; shift 2 ;;
+      --jobs) jobs="$2"; shift 2 ;;
+      --time-cap) extra+=(--time-cap "$2"); shift 2 ;;
+      --tighten) extra+=(--tighten); tighten=yes; shift ;;
+      --budget) extra+=(--budget "$2"); shift 2 ;;
+      --write-ranges) wr="$(abspath "$2")"; shift 2 ;;
+      *) die "unknown option $1" ;;
+    esac; done
+    [ -f "$deck" ] || die "no deck at $deck"; [ -f "$ranges" ] || die "no ranges file at $ranges"
+    # $proved: the ranges file the theorem is about. With --tighten that is the tightened file
+    # the run writes (--write-ranges, else <ranges>.tight.toml), not the one given.
+    proved="$ranges"
+    if [ "$tighten" = yes ]; then
+      [ -n "$wr" ] || wr="${ranges%.toml}.tight.toml"
+      proved="$wr"; extra+=(--write-ranges "$proved")
+    elif [ -n "$wr" ]; then die "--write-ranges needs --tighten"; fi
+    cap_announce
+    doctor_run quiet || die "the setup is not ready for prove (lines above): run ./analog setup (./analog doctor shows every check)"
+    if [ -z "$out" ]; then  # the file name is the Lean namespace: CamelCase of the ranges file's name
+      name="$("$PY" -I -B -c 'import re, sys; print(re.sub(r"(^|[^A-Za-z0-9])([A-Za-z0-9])", lambda m: m.group(2).upper(), sys.argv[1]))' "$(basename "$ranges" .toml)")"
+      mkdir -p "$ROOT/user_proofs"; out="$ROOT/user_proofs/$name.lean"
+    fi
+    say "== search and certificate (untrusted search; each sub-box judged by the gate named below)"
+    rc=0; ( cd "$ROOT" && run "$PY" -m gen.net.cli prove "$deck" "$ranges" -o "$out" --jobs "$jobs" "${extra[@]}" ) || rc=$?
+    if [ $rc -ne 0 ]; then
+      if [ $rc -eq 6 ]; then
+        say ""; say "UNSUPPORTED (exit 6): nothing was searched or written. This device model and property have no checker (line above)."
+        exit $rc
+      fi
+      say ""; say "NOT PROVEN (exit $rc): no theorem file was written. The report above says why."
+      [ $rc -ne 3 ] || say "(Exit 3: a parameter point violating the spec was found on the float model.)"
+      exit $rc
+    fi
+    say "== Lean check and audit of $out"
+    chk="$(mktemp)"
+    if ! ( cd "$ROOT" && run "$PY" -m gen.net.cli prove "$deck" "$proved" --check "$out" ) >"$chk" 2>&1; then
+      tail -n 20 "$chk" >&2; rm -f "$chk"
+      say "NOT PROVEN: the written file is not what the generator produces from these inputs (output above)"; exit 1; fi
+    rm -f "$chk"
+    if lean_check "$out"; then
+      echo; statement "$out"
+      echo "PROVEN in Lean for every parameter point of the ranges: $out"
+      [ "$proved" = "$ranges" ] || echo "Ranges proved: $proved (tightened from $ranges; the theorem is about the tightened file)"
+      footer "$out" "$proved"
+      # the first proof, in plain words (generated from the module: gen/net/trust.py)
+      [ "$example" = no ] || { echo; ( cd "$ROOT" && "$PY" gen/net/trust.py plain "$out" "$proved" ); }
+    else
+      say "NOT PROVEN: Lean or the audit rejected the generated file (see above)"; exit 1
+    fi ;;
+  check)
+    need_tools; [ $# -eq 1 ] || die "usage: ./analog check <Name|File.lean>"
+    f="$(resolve "$1")"; cap_announce
+    if lean_check "$f"; then echo; statement "$f"; echo "CHECKED by Lean: $f"; footer "$f"
+    else say "FAILED: Lean or the audit rejected $f"; exit 1; fi ;;
+  signoff)
+    need_tools; [ $# -eq 1 ] || die "usage: ./analog signoff <Name> (a module of AnalogLeanCerts)"
+    f="$(resolve "$1")"; export CAP_MEM="${CAP_MEM:-11G}"; cap_announce
+    ( cd "$ROOT" && CAP_MEM="${CAP_MEM:-11G}" CAP_TIME="${CAP_TIME:-60m}" run "$PY" -m gen.net.cli signoff "$f" ) ;;
+  help|-h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command '$cmd' (try ./analog help)" ;;
+esac
