@@ -100,3 +100,33 @@ def test_the_generators_are_only_in_their_deprecated_package():
     for p in NET.glob("*_vectors*.py"):
         assert not uses(p), f"{p.name} calls the checker: move it to gen/net/pyref_gen/"
     assert len(list(GENERATORS_DIR.glob("*_vectors*.py"))) == 14
+
+
+def test_the_vector_reference_search_is_reachable_only_from_the_vector_generators():
+    """The deprecated conformance-vector generators' reference search (pyref_gen/ref_search.py,
+    search._VECTOR_REFERENCE) is allowed by name: only that module sets the hook, only the
+    vector generators (pyref_gen/, vectors.py's load_certified) name it, and no shipped
+    command, the `analog` wrapper or a script reaches it."""
+    allowed = {GENERATORS_DIR / "ref_search.py"}
+    for p in sorted(NET.rglob("*.py")):
+        tree = ast.parse(p.read_text())
+        for n in ast.walk(tree):
+            targets = (n.targets if isinstance(n, ast.Assign)
+                       else [n.target] if isinstance(n, (ast.AnnAssign, ast.AugAssign)) else [])
+            for t in targets:
+                if isinstance(t, ast.Attribute) and t.attr == "_VECTOR_REFERENCE":
+                    assert p in allowed, f"{p.relative_to(ROOT)}:{n.lineno} sets the hook"
+                if isinstance(t, ast.Name) and t.id == "_VECTOR_REFERENCE":
+                    assert p == NET / "search.py", f"{p.relative_to(ROOT)}:{n.lineno}"
+            names = ([a.name for a in n.names] + [getattr(n, "module", None) or ""]
+                     if isinstance(n, (ast.Import, ast.ImportFrom)) else
+                     [n.value] if isinstance(n, ast.Constant) and isinstance(n.value, str) else [])
+            if any("ref_search" in x for x in names):     # an import or a `-m` module string
+                assert p.parent == GENERATORS_DIR or p == NET / "vectors.py", \
+                    f"{p.relative_to(ROOT)}:{n.lineno}"
+    shells = [ROOT / "analog", *sorted((ROOT / "scripts").glob("*"))]
+    for p in shells:
+        if p.is_file():
+            assert "ref_search" not in p.read_text(errors="replace"), p.relative_to(ROOT)
+    src = (NET / "search.py").read_text()
+    assert re.search(r"^_VECTOR_REFERENCE = None$", src, re.M)

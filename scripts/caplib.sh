@@ -62,3 +62,26 @@ cap_guard() {
   fi
   return $rc
 }
+
+# cap_longer LIMIT: twice a time limit in timeout's spelling (30m -> 60m, 90 -> 180); 4h when
+# the spelling is not a whole number with an optional s, m, h or d
+cap_longer() {
+  local t="${1:-30m}" n u
+  n="${t%[smhd]}"; u="${t#"$n"}"
+  case "$n" in ''|*[!0-9]*) printf '4h\n' ;; *) printf '%s%s\n' "$(( n * 2 ))" "$u" ;; esac
+}
+
+# cap_stopped STATUS: status 0 when STATUS is what scripts/capped.sh gives for a step it
+# stopped (timeout's 124: the time limit; 137: killed, by the memory limit or because the step
+# ignored the time limit). Such a step was not judged.
+cap_stopped() { [ "$1" -eq 124 ] || [ "$1" -eq 137 ]; }
+
+# cap_stopped_hint STATUS: for such a status, one line saying that the step was stopped, not
+# judged, and which limit to raise; else nothing
+cap_stopped_hint() {
+  local t="${CAP_TIME:-30m}"
+  case "$1" in
+    124) printf '%s\n' "The time limit stopped this step while it was still running (CAP_TIME=$t). That is not a verdict. Set a longer limit, for example CAP_TIME=$(cap_longer "$t")." ;;
+    137) printf '%s\n' "This step was killed (status 137): by the memory limit (CAP_MEM=${CAP_MEM:-12G}), or after the time limit (CAP_TIME=$t) because it did not stop. That is not a verdict. Raise the limit that applies (CAP_MEM or CAP_TIME)." ;;
+  esac
+}

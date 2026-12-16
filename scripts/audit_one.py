@@ -129,25 +129,56 @@ def _show(path, keep=lambda ln: True, last=60):
         print(ln, file=sys.stderr)
 
 
+# The audit's status says which step ended it (`./analog` words its last line by it):
+# 1 the audit found a problem in the file, 2 the audit cannot run here (nothing was built or
+# given to Lean), 4 Lean rejected the file, 5 what the file imports did not build, 137 lake
+# was killed.
+PROBLEM, CANNOT_RUN, LEAN_REJECTED, NO_BUILD, KILLED = 1, 2, 4, 5, 137
+
+
+def _killed(rc, what) -> bool:
+    """True, with a line saying so, when `lake` did not end by itself: a signal (the memory
+    limit's kill, for one) or timeout's status. Lean then judged nothing; the audit's status
+    is 137 like a kill of the audit itself, which callers report as "did not finish"."""
+    if rc >= 0 and rc not in (124, 137):
+        return False
+    print(f"AUDIT: {what} was killed before it finished (status {rc}): no verdict on the file",
+          file=sys.stderr)
+    return True
+
+
 def audit(path: pathlib.Path) -> int:
-    """The whole audit of one file (see the module docstring). 0 only when every step passes."""
+    """The whole audit of one file (see the module docstring). 0 only when every step passes;
+    the other statuses are listed above."""
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         tmp = pathlib.Path(d)
         problems = prepare(path, tmp)                    # text only: before any build
         if problems:
             return _report(problems)
+        missing = _cv().pvt_pdk_missing(path.read_text(encoding="utf-8"))
+        if missing:
+            for m in missing:
+                print(f"AUDIT: cannot run, nothing was built or given to Lean: {m}",
+                      file=sys.stderr)
+            return CANNOT_RUN
         targets = imports(path.read_text(encoding="utf-8"))
         print(f"   building what the file imports: {' '.join(targets)}", file=sys.stderr)
         rc, why = _lake(["build", *targets], tmp / "build.log")
         if rc != 0:
             _show(tmp / "build.log", lambda ln: "module system" not in ln
                   and not ln.startswith(("⚠", "✔")))
-            return _report([why or "building the file's imports failed (output above)"])
+            if _killed(rc, "the build of the file's imports"):
+                return KILLED
+            _report([why or "building the file's imports failed (output above)"])
+            return NO_BUILD
         rc, why = _lake(["env", "lean", str(tmp / f"{path.stem}.lean")], tmp / "lean.out")
         if rc != 0:
             _show(tmp / "lean.out", lambda ln: "module system" not in ln)
-            return _report([why or "Lean rejected the file (output above)"])
+            if _killed(rc, "Lean"):
+                return KILLED
+            _report([why or "Lean rejected the file (output above)"])
+            return NO_BUILD if why else LEAN_REJECTED
         out = (tmp / "lean.out").read_text(encoding="utf-8", errors="replace")
         return _report(verdict(path, tmp, out))
 

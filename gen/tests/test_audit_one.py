@@ -72,7 +72,7 @@ def test_committed_module_passes_the_text_checks_and_then_asks_lake(tmp_path, la
     """A well-formed module gets as far as the build of its imports (here refused: this tree
     may have no packages, or the stub lake fails), never further on a failed build."""
     r = audit(CERTS / "Ota5Unity.lean", lake_log)
-    assert r.returncode == 1
+    assert r.returncode == 5      # the imports did not build: Lean did not get the file
     assert "AUDIT: not a generated" not in r.stderr and "import " not in r.stderr.split("AUDIT:")[-1]
     assert "building what the file imports: NetCheck AnalogLean.Net.Sound" in r.stderr
     if lake_log[1].exists():                  # a tree with packages: only the build was asked
@@ -132,3 +132,53 @@ def test_wrapper_passes_the_search_time_cap():
     text = (ROOT / "analog").read_text()
     assert re.search(r'--time-cap\) extra\+=\(--time-cap "\$2"\); shift 2 ;;', text)
     assert text.count("[--time-cap S]") >= 2        # header and usage line
+
+
+@pytest.mark.parametrize("step,rc,want", [(0, -9, 137), (1, -9, 137), (1, 137, 137), (1, 1, 4),
+                                          (0, 1, 5)])
+def test_a_killed_lake_is_no_verdict(step, rc, want, capsys, monkeypatch):
+    """lake killed by a signal (the memory limit's kill) is not Lean rejecting the file: the
+    audit ends with 137, which `./analog` reports as "did not finish"."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("audit_one", AUDIT)
+    ao = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ao)
+    calls = []
+
+    def lake(args, out_path):
+        pathlib.Path(out_path).write_text("")
+        calls.append(args)
+        return (rc if len(calls) == step + 1 else 0), ""
+    monkeypatch.setattr(ao, "_lake", lake)
+    assert ao.audit(CERTS / "Ota5Unity.lean") == want
+    err = capsys.readouterr().err
+    assert ("was killed before it finished" in err) == (want == 137), err
+    assert ("Lean rejected the file" in err) == (want == 4), err
+
+
+@pytest.mark.parametrize("pdk", ["unset", "empty"])
+def test_a_module_whose_audit_needs_the_pdk_stops_before_lean_without_it(tmp_path, lake_log, pdk):
+    """The process-box module's audit reads the foundry library. Without it the check stops in
+    seconds with status 2 (cannot run), before lake is asked for anything: Lean takes about
+    40 minutes on this module, and the audit refused only after that."""
+    d, log = lake_log
+    env = {k: v for k, v in os.environ.items() if k != "PDK_ROOT"}
+    env["PATH"] = f"{d}:{env['PATH']}"
+    if pdk == "empty":
+        env["PDK_ROOT"] = str(tmp_path)
+    r = subprocess.run([sys.executable, "-I", "-B", str(AUDIT), "audit",
+                        str(CERTS / "Ota5UnityW7Pvt.lean")], env=env, capture_output=True,
+                       text=True, timeout=120)
+    assert r.returncode == 2, r.stderr
+    assert not log.exists(), log.read_text()                    # lake was never called
+    assert "cannot run, nothing was built or given to Lean" in r.stderr and "PDK_ROOT" in r.stderr
+    assert ("is not set" if pdk == "unset" else "is missing under PDK_ROOT") in r.stderr
+    assert "docs/usage.md" in r.stderr
+
+
+def test_a_module_without_a_pvt_fit_file_needs_no_pdk():
+    import importlib.util
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import check_cert_values as cv
+    for name in ("Ota5Unity", "Ota5UnityFitGainTt27"):
+        assert cv.pvt_pdk_missing((CERTS / f"{name}.lean").read_text()) == []

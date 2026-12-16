@@ -225,9 +225,9 @@ checks first and stops on the same lines. This transcript is a copy of a real ru
   `c6d73a35f524070e85faff4a6a9eef49553ebc2b`. One way to install it is
   [volare](https://github.com/efabless/volare): `pip install volare`, then
   `volare enable --pdk sky130 --pdk-root <dir> c6d73a35f524070e85faff4a6a9eef49553ebc2b`.
-  Set `PDK_ROOT=<dir>`, the directory that contains `sky130A/`. The quick start and the Lean
-  checks of the theorem files do not need the PDK. The steps that do need it fail with a
-  message that names `PDK_ROOT`.
+  Set `PDK_ROOT=<dir>`, the directory that contains `sky130A/`. The quick start does not
+  need the PDK. `./analog check Ota5UnityW7Pvt` does, and says so before it starts Lean. The
+  other steps that need it fail with a message that names `PDK_ROOT`.
 - **Memory cap.** With a user systemd session, `./analog` and `scripts/capped.sh` run the
   heavy steps in a memory-capped scope. Without one they fall back to `ulimit -v` and
   `timeout`, and say so. The header of `scripts/capped.sh` explains the limits.
@@ -245,7 +245,7 @@ checks first and stops on the same lines. This transcript is a copy of a real ru
 | `./analog doctor` | reports what is installed and what is missing |
 | `./analog example` | proves the shipped amplifier example; the same as `./analog prove` on `specs/net/ota5_unity.sp` and `.toml` |
 | `./analog prove <deck.sp> <ranges.toml>` | searches, writes the theorem file, has Lean check it, audits it |
-| `./analog check <Name\|File.lean>` | re-checks a theorem file in Lean and prints its statement |
+| `./analog check [--time-cap S] <Name\|File.lean>` | re-checks a theorem file in Lean and prints its statement |
 | `./analog signoff <Name>` | proves a shipped theorem file again with the Lean kernel alone (slow) |
 | `./analog list` | lists the shipped theorem files |
 
@@ -299,11 +299,45 @@ Exit codes of `./analog prove`:
 | 3 | not proven, and a parameter point violating the spec was found on the float model |
 | 6 | unsupported: this device model with this property has no checker; nothing was searched or written |
 | 7 | refused: `ANALOG_GATE=python-reference` is set (see below); unset it |
+| 124 | stopped by the time limit before a step finished: not a verdict |
+| 137 | killed by the memory limit, or after the time limit: not a verdict |
 
 The theorem file goes to `user_proofs/<Name>.lean` unless `-o` says otherwise.
 
 Exit 3 means a parameter point that violates the spec was found on the float model; the
 report prints the point. Exit 1 is inconclusive: no proof and no violating point.
+
+`./analog check` exits 0 when Lean and the audit accept the file and 1 when they reject it.
+2, 124 and 137 mean the same as above: no verdict. `./analog signoff` uses the same codes,
+and 3 when it pauses on a time budget.
+
+The default time limit of `./analog check` is 120 minutes.
+`Ota5UnityW7Pvt`, which covers a process and temperature range, took about 40
+minutes of Lean and about 8.8 GB of memory on a 4-core / 8-thread laptop. Its check also
+needs the Sky130 PDK (`PDK_ROOT`, see [Setup](#setup)): the audit reads the library files
+its fit file pins. Without them `check` stops in seconds, before any Lean work, with exit 2.
+The larger file for the same range, `Ota5UnityW7PvtGain`, is made of several parts;
+`./analog check` does not support it and names the commands that do.
+
+When `check` does not accept a file, its last line says which step it was: Lean rejected
+the file, the audit found a problem, or the file's imports did not build.
+
+### Time and memory limits
+
+Every heavy step runs under a time limit and, with a user systemd session, a memory limit.
+A step that a limit stops was not judged. The command then ends with exit 124 or 137, says
+which limit it was, and prints the command to rerun. It never reports this as a rejection.
+
+| Step | Time limit |
+|---|---|
+| search of `./analog prove` | 30 minutes, or 15 minutes more than `--time-cap` plus `--budget` when that is longer |
+| Lean check of `./analog check` and at the end of `./analog prove` | 2 hours |
+| `./analog signoff` | 1 hour |
+| each step of `./analog setup` | 90 minutes |
+
+`CAP_TIME` sets another limit for every step of a command, and `CAP_MEM` another memory
+limit (12 GB by default): `CAP_TIME=4h ./analog check <Name>`. `./analog check --time-cap S`
+gives the limit in seconds.
 
 **The Python integer checker is deprecated.** Its code is kept (entry points listed in
 `gen/net/pyref.py`), but no command calls it: the Lean checker executable is the only gate.
@@ -446,6 +480,7 @@ shipped files are not pinned this way, and the check prints `claim NOT pinned` f
 | `prove: VIOLATED at p = {…}` (exit 3) | The spec is false on the float model at that parameter point. Loosen the spec or change the circuit. |
 | `prove: search did not cover the ranges …`, `NOT PROVEN` (exit 1) | No counterexample and no proof: the search ran out of time or depth. `gen.net.cli sample` shows which device has the least headroom. `--time-cap` raises the limit. |
 | `<File>: NOT BOUND: the supplied netlist/ranges file … is not the … this module was generated from` (exit 1) | `prove DECK RANGES --check FILE` was given inputs that are not the ones FILE's header names. Prove those inputs, or check FILE alone with `prove --check FILE`. |
+| `NOT CHECKED`, `NOT PROVEN` or `NOT SIGNED OFF` with `(exit 124)` or `(exit 137)`: `the step did not finish` | A time or memory limit stopped the step. That is not a verdict. The line above names the limit; the last line gives the command to rerun with a longer one. See [Time and memory limits](#time-and-memory-limits). |
 | `… refusing to write … it is this run's input …` | The output path is one of the files the run reads. Choose another `-o`. |
 | `error: unrecognized arguments: …` (exit 2) | The option belongs to another command. |
 | `AUDIT: …` after the Lean check | The written file is not a generated theorem file of a supported shape, or its axioms or statement differ from those of its kind. |

@@ -131,7 +131,10 @@ def leaf_slices(net, rg, leaf, Cq=None, Cf=None, stats=None):
 
 def gate_leaf(ctx, box, lf) -> bool:
     """The verdict on a DC+gain leaf made when a leaf is split for its slices: the Lean checker
-    executable's LEAF of the route's kind (`search.lean_gate`)."""
+    executable's LEAF of the route's kind (`search.lean_gate`); only inside the deprecated
+    vector generators' reference search (search._VECTOR_REFERENCE) the Python reference's."""
+    if ctx.gate != "lean":
+        return search._VECTOR_REFERENCE.split_leaf_ok(ctx.net, ctx.rg, lf)
     return search.lean_gate(ctx).check_leaf(box, lf)[0]
 
 

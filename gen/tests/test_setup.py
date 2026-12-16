@@ -256,6 +256,17 @@ def test_a_failing_step_stops_setup_with_its_name(fresh):
     assert "./analog example" not in r.stdout
 
 
+def test_a_step_stopped_by_the_time_limit_says_so(fresh):
+    fresh.have_elan()
+    lake = fresh.home / ".elan" / "bin" / "lake"
+    lake.write_text(lake.read_text().replace("  'exe cache get')", "  'exe cache get') sleep 60 ;;\n  'never')"))
+    r = fresh.run("setup", env={"CAP_TIME": "5"})
+    assert r.returncode == 1, said(r)
+    stop = said(r)[said(r).index("setup: stopped"):]
+    assert "The time limit stopped this step" in stop and "(CAP_TIME=5)" in stop, said(r)
+    assert "CAP_TIME=10" in stop and "rerun ./analog setup" in stop, stop
+
+
 # ---- doctor points at setup
 
 def test_doctor_ends_with_setup_when_something_is_missing(setup):

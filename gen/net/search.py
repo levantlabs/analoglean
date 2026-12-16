@@ -255,11 +255,23 @@ def lean_claim(net, rg, out, log=print, args=None) -> int:
     return 0
 
 
+# The DEPRECATED conformance-vector generators' reference search (maintainer tooling that
+# compares the Python integer checker with the Lean checker over the demonstration models
+# level1lin and level1bd). Only gen/net/pyref_gen/ref_search.py sets it, for its own process;
+# no shipped command or ./analog path imports that module (gen/tests/net/test_pyref_static.py).
+# None, or an object with leaf_check(ctx, leaf) -> check result and
+# claim(net, rg, out, args, log) -> exit status.
+_VECTOR_REFERENCE = None
+
+
 def gate_for(rg, net) -> str:
     """The gate of this circuit's leaves in the search: the row of (device model, kind) in
     routing.py's table: "lean" (a pair without an executable row is an error, never a
-    default)."""
+    default). Only inside the deprecated vector generators' reference search
+    (`_VECTOR_REFERENCE`) is a row naming the Python reference run on it."""
     from . import routing
+    if _VECTOR_REFERENCE is not None:
+        return routing.table_route(net, rg).search
     return routing.route(net, rg).search
 
 
@@ -686,10 +698,15 @@ def process_box(ctx, box, xguess, st: Stats):
         else:
             leaf.gain = gd
     if leaf is not None:
-        t = time.perf_counter()
-        ok, stage, win = lean_gate(ctx).check_leaf(box, leaf)
-        st.check_cpu += time.perf_counter() - t
-        res = leanexe.leaf_result(ctx.net, ok, stage, win, leaf, ctx.rg)
+        if ctx.gate == "lean":
+            t = time.perf_counter()
+            ok, stage, win = lean_gate(ctx).check_leaf(box, leaf)
+            st.check_cpu += time.perf_counter() - t
+            res = leanexe.leaf_result(ctx.net, ok, stage, win, leaf, ctx.rg)
+        else:                   # the deprecated vector generators' reference search only
+            t = time.process_time()
+            res = _VECTOR_REFERENCE.leaf_check(ctx, leaf)
+            st.check_cpu += time.process_time() - t
         if res.ok:
             st.leaves += 1
             st.ops += res.ops
@@ -1031,7 +1048,7 @@ def main(net, rg, args):
     args.stats, args.covered = st, frac      # read by `prove` for its failure message
     log(f"search done: leaves {st.leaves}, boxes tried {st.boxes}, open {st.open_boxes}, "
         f"covered {100 * frac:.4f} %, wall {info['wall']:.1f} s, cpu {info['cpu']:.1f} s "
-        f"(of which Lean gate (wall) "
+        f"(of which {'Lean gate (wall)' if gate_for(rg, net) == 'lean' else 'integer re-check'} "
         f"{st.check_cpu:.1f} s)")
     log(f"  total ops {st.ops}, ops/leaf {st.ops // max(1, st.leaves)}")
     log(f"  splits: region {st.split_region} (of which ambiguous on the centre forms "
@@ -1058,6 +1075,8 @@ def main(net, rg, args):
         write_cert(out, net, rg, tree, check.Settings(rule=args.rule, aux=args.aux,
                                                      quad=args.quad), extra=extra)
         log(f"  certificate written to {out}")
+        if st.open_boxes == 0 and gate_for(rg, net) != "lean":
+            return _VECTOR_REFERENCE.claim(net, rg, out, args, log)
         if st.open_boxes == 0:
             return lean_claim(net, rg, out, log, args)
     return 0 if st.open_boxes == 0 else 1

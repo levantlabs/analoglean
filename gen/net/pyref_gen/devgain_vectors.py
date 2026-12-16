@@ -535,5 +535,9 @@ def pmx_section(work) -> str:
 
 
 def devgain_file(work) -> str:
-    return (HEADER + gain_section(work) + forced_section(work) + ugf_section(work)
-            + ugf2_section(work) + pm_section(work) + pmx_section(work))
+    """The file; its certificates over level1lin (no executable route) come from the deprecated
+    reference search (ref_search.installed())."""
+    from . import ref_search
+    with ref_search.installed():
+        return (HEADER + gain_section(work) + forced_section(work) + ugf_section(work)
+                + ugf2_section(work) + pm_section(work) + pmx_section(work))

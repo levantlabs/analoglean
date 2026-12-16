@@ -1295,6 +1295,36 @@ def pvt_table(pvt, cards, rg, ext, unknown, gain, net_path, rg_path):
     return "[" + ",".join(rows) + "]", out
 
 
+def pvt_pdk_missing(text) -> list:
+    """For a module whose header names a PVT-box fit file: what stops the library audit
+    (`pvt_library_problems`) from running here, found in seconds from the header, the fit file
+    and the files under PDK_ROOT. Empty for any other module, and when the library the fit file
+    pins is there. Called before any Lean work: the audit would otherwise refuse only after
+    Lean has elaborated the file."""
+    import os
+    fm = FITPVT_HEADER.search(text or "")
+    if fm is None:
+        return []
+    how = ("the audit of this file reads the Sky130 library the fit file pins; install it and "
+           "set PDK_ROOT to the directory holding sky130A/ (docs/usage.md, Sky130 PDK)")
+    pdk = os.environ.get("PDK_ROOT")
+    if not pdk:
+        return [f"the environment variable PDK_ROOT is not set: {how}"]
+    try:
+        lib = tomllib.loads((ROOT / fm.group(1)).read_text(encoding="utf-8"))["library"]
+    except (OSError, KeyError, ValueError) as e:
+        return [f"fit file {fm.group(1)}: cannot read its [library] table ({e})"]
+    out = []
+    for rel, want in lib.items():
+        p = pathlib.Path(pdk) / rel
+        if not p.is_file():
+            out.append(f"{rel} is missing under PDK_ROOT={pdk}")
+        elif hashlib.sha256(p.read_bytes()).hexdigest() != want:
+            out.append(f"{rel} under PDK_ROOT={pdk} is not the file the fit file pins (sha256 "
+                       "differs)")
+    return [f"{b}: {how}" for b in out]
+
+
 def pvt_library_problems(net_path, rg_path) -> list:
     """Audit rules (spec §18.8) A1, A3, A4, A5 (readers recomputed from the hashed montecarlo.spice),
     A6-A8, A10, A12 by gen/net/audit_pvt.py in its own process (it reads the foundry library

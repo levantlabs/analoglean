@@ -670,14 +670,15 @@ def circuit_paths(name, work):
 def load_certified(name, work):
     """(net, rg, tree, base, claim): the circuit and its full-range certificate and claim, from
     work/<name>/cert.json if present, else made there by the reference search with the vector settings
-    (`python -m gen.net.cli search` under search.vector_settings' values; deterministic)."""
+    (`python -m gen.net.pyref_gen.ref_search`, the deprecated reference search, under
+    search.vector_settings' values; deterministic)."""
     sp, toml = circuit_paths(name, work)
     d = os.path.join(work, name)
     os.makedirs(d, exist_ok=True)
     path = os.path.join(d, "cert.json")
     if not os.path.exists(path):
         env = {**os.environ, "SECANT": "0", "REGION_REWIDTH": "0", "GAIN_R_INFL": "1e-7"}
-        subprocess.run([sys.executable, "-m", "gen.net.cli", "search", sp, toml, "-o", path],  # the
+        subprocess.run([sys.executable, "-m", "gen.net.pyref_gen.ref_search", sp, toml, "-o", path],
                        cwd=ROOT, check=True, stdout=subprocess.DEVNULL, timeout=600, env=env)  # vector settings
     rg = _ranges.load(toml)
     net = _netlist.load(sp, models=rg.models)

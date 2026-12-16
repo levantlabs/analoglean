@@ -381,6 +381,9 @@ def test_usage_page_lists_the_exit_codes():
     assert codes[routing.EXIT_REFUSED] == "refused"
     assert set(codes) == {0, 1, 2, falsify.EXIT_VIOLATED, routing.EXIT_UNSUPPORTED,
                           routing.EXIT_REFUSED}
+    stopped = dict(re.findall(r"^\| (124|137) \| (.*) \|$", table, re.M))
+    assert set(stopped) == {"124", "137"} and all("not a verdict" in w for w in stopped.values())
+    assert "time limit" in stopped["124"] and "memory limit" in stopped["137"]
     note = " ".join(text[text.index("**The Python integer checker is deprecated.**"):].split())
     assert "no command calls it" in note and "refused with exit 7" in note
     assert "`deprecated_pyref`" in note and "gen/net/pyref.py" in note

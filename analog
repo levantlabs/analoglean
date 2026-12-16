@@ -9,7 +9,7 @@
 #   ./analog prove <deck.sp> <ranges.toml> [-o File.lean] [--jobs N] [--time-cap S]
 #        [--tighten [--budget SECONDS] [--write-ranges FILE]]   raise the bound to what closes
 #                                                search, write the theorem file, check it in Lean
-#   ./analog check <Name|File.lean>              re-check a theorem file in Lean, print its statement
+#   ./analog check [--time-cap S] <Name|File.lean>   re-check a theorem file in Lean, print its statement
 #   ./analog signoff <Name>                      prove a committed module (AnalogLeanCerts/<Name>.lean)
 #                                                again with the Lean kernel only (slow)
 #   ./analog list                                the committed theorems
@@ -42,6 +42,21 @@ export NETCHECK_EXE="${NETCHECK_EXE:-$ROOT/.lake/build/bin/netcheck}"
 
 say() { printf '%s\n' "$*" >&2; }
 die() { say "analog: $*"; exit 2; }
+# The time limit of a step: the caller's CAP_TIME when there is one (check: --time-cap), else
+# the step's own default.
+USER_CAP_TIME="${CAP_TIME:-}"
+limit() { export CAP_TIME="${USER_CAP_TIME:-$1}"; }
+# unfinished STATUS WHAT RERUN: when scripts/capped.sh stopped the step (time limit, memory
+# limit) there is no verdict: say so, with the command to rerun, and exit with that status
+# (124 or 137; 1 stays "judged and not accepted"). `run` has already printed which limit it
+# was.
+unfinished() {
+  cap_stopped "$1" || return 0
+  local how="CAP_TIME=$(cap_longer "$CAP_TIME") $3"
+  [ "$1" -eq 124 ] || how="$3 with CAP_MEM or CAP_TIME raised"
+  say "$2 (exit $1): the step did not finish (line above), so there is no verdict. Rerun: $how"
+  exit "$1"
+}
 abspath() { case "$1" in /*) printf '%s\n' "$1" ;; *) printf '%s\n' "$CALLER/$1" ;; esac; }
 
 # run <command...>: under scripts/capped.sh (systemd scope, else its ulimit/timeout fallback).
@@ -53,7 +68,7 @@ abspath() { case "$1" in /*) printf '%s\n' "$1" ;; *) printf '%s\n' "$CALLER/$1"
 run() {
   local rc=0 log; log="$(mktemp)"
   { ( cap_guard "$ROOT/scripts/capped.sh" "$@" ) 2>&1 1>&3 | tee "$log" >&2 || rc=$?; } 3>&1
-  [ $rc -eq 0 ] || cap_limit_hint "$log" >&2
+  [ $rc -eq 0 ] || { cap_limit_hint "$log" >&2; cap_stopped_hint "$rc" >&2; }
   rm -f "$log"; return $rc
 }
 
@@ -117,6 +132,10 @@ resolve() {  # a module name or a path -> absolute path of the .lean file
   else die "no such theorem file or committed module: $1 (see ./analog list)"; fi
 }
 
+# The Lean check of one file: a shipped process-box module takes over 30 minutes of Lean on a
+# 4-core laptop, so the default of scripts/capped.sh (30m) is too short for it.
+CHECK_TIME=120m
+whole() { case "${1%%.*}" in ''|*[!0-9]*) echo 0 ;; *) echo "${1%%.*}" ;; esac; }
 lean_check() {  # <file>: build what it imports, check the file in Lean AND audit it
   # (scripts/audit_one.py: generated-file shape and statement template, no binders, and
   # `#print axioms` of each result: the three standard axioms plus at most the module's own
@@ -127,6 +146,19 @@ lean_check() {  # <file>: build what it imports, check the file in Lean AND audi
   # from the text first; only then are its imports built and the file given to Lean. All of it
   # is one command under the cap (the Python steps too), and Lean's output goes to a file.
   ( cd "$ROOT" && run "$PY" -I -B "$ROOT/scripts/audit_one.py" audit "$1" )
+}
+
+# rejected STATUS WORD FILE: the last line of a check that did not accept FILE, by the status
+# of scripts/audit_one.py audit: which step it was. Exit 2 when the audit could not run (no
+# verdict), else 1.
+rejected() {
+  case "$1" in
+    2) say "NOT CHECKED (exit 2): the audit of $3 cannot run on this machine (AUDIT line above). Nothing was built or given to Lean; no verdict."; exit 2 ;;
+    4) say "$2: Lean rejected $3 (output above)" ;;
+    5) say "$2: what $3 imports did not build (output above); Lean did not get the file" ;;
+    *) say "$2: the audit found a problem in $3 (AUDIT lines above)" ;;
+  esac
+  exit 1
 }
 
 # footer <file> [ranges]: the lines under a verdict: the result, what was audited, what the
@@ -157,13 +189,13 @@ case "$cmd" in
     [ -x "$PY" ] || PY=python3
     ( cd "$ROOT" && "$PY" gen/net/trust.py list ) ;;
   prove)
-    need_tools
+    need_tools; again="./analog prove $*"
     # --example: the shipped example, no path typed; the module goes to user_proofs/
     example=no
     if [ "${1:-}" = --example ]; then example=yes; shift; set -- "$EXAMPLE_DECK" "$EXAMPLE_RANGES" "$@"; fi
     [ $# -ge 2 ] || die "usage: ./analog prove <deck.sp> <ranges.toml> [-o File.lean] [--jobs N] [--time-cap S] [--tighten [--budget S] [--write-ranges FILE]]   (or: ./analog prove --example)"
     deck="$(abspath "$1")"; ranges="$(abspath "$2")"; shift 2
-    out=""; jobs=4; extra=(); tighten=no; wr=""
+    out=""; jobs=4; extra=(); tighten=no; wr=""; search_s=0
     while [ $# -gt 0 ]; do case "$1" in
       -o) out="$(abspath "$2")"; shift 2 ;;
       --jobs) jobs="$2"; shift 2 ;;
@@ -188,7 +220,15 @@ case "$cmd" in
       mkdir -p "$ROOT/user_proofs"; out="$ROOT/user_proofs/$name.lean"
     fi
     say "== search and certificate (untrusted search; each sub-box judged by the gate named below)"
+    # the search's own limits (--time-cap, --budget) end it in time to report; the cap is the
+    # backstop, 15 minutes after them and never under 30 minutes
+    for i in "${!extra[@]}"; do case "${extra[$i]}" in
+      --time-cap|--budget) search_s=$(( search_s + $(whole "${extra[$((i + 1))]:-}") )) ;;
+    esac; done
+    search_s=$(( search_s + 900 )); [ $search_s -ge 1800 ] || search_s=1800
+    limit "${search_s}s"
     rc=0; ( cd "$ROOT" && run "$PY" -m gen.net.cli prove "$deck" "$ranges" -o "$out" --jobs "$jobs" "${extra[@]}" ) || rc=$?
+    unfinished $rc "NOT PROVEN: the search was stopped" "$again"
     if [ $rc -ne 0 ]; then
       if [ $rc -eq 6 ]; then
         say ""; say "UNSUPPORTED (exit 6): nothing was searched or written. This device model and property have no checker (line above)."
@@ -199,30 +239,43 @@ case "$cmd" in
       exit $rc
     fi
     say "== Lean check and audit of $out"
-    chk="$(mktemp)"
-    if ! ( cd "$ROOT" && run "$PY" -m gen.net.cli prove "$deck" "$proved" --check "$out" ) >"$chk" 2>&1; then
+    chk="$(mktemp)"; limit 30m
+    rc=0; ( cd "$ROOT" && run "$PY" -m gen.net.cli prove "$deck" "$proved" --check "$out" ) >"$chk" 2>&1 || rc=$?
+    if [ $rc -ne 0 ]; then
       tail -n 20 "$chk" >&2; rm -f "$chk"
+      unfinished $rc "NOT PROVEN: comparing the written file with the generator's output was stopped" "$again"
       say "NOT PROVEN: the written file is not what the generator produces from these inputs (output above)"; exit 1; fi
     rm -f "$chk"
-    if lean_check "$out"; then
+    limit "$CHECK_TIME"
+    rc=0; lean_check "$out" || rc=$?
+    unfinished $rc "NOT PROVEN: the Lean check of the written file $out was stopped" "./analog check $out"
+    if [ $rc -eq 0 ]; then
       echo; statement "$out"
       echo "PROVEN in Lean for every parameter point of the ranges: $out"
       [ "$proved" = "$ranges" ] || echo "Ranges proved: $proved (tightened from $ranges; the theorem is about the tightened file)"
       footer "$out" "$proved"
       # the first proof, in plain words (generated from the module: gen/net/trust.py)
       [ "$example" = no ] || { echo; ( cd "$ROOT" && "$PY" gen/net/trust.py plain "$out" "$proved" ); }
-    else
-      say "NOT PROVEN: Lean or the audit rejected the generated file (see above)"; exit 1
-    fi ;;
+    else rejected $rc "NOT PROVEN" "$out"; fi ;;
   check)
-    need_tools; [ $# -eq 1 ] || die "usage: ./analog check <Name|File.lean>"
-    f="$(resolve "$1")"; cap_announce
-    if lean_check "$f"; then echo; statement "$f"; echo "CHECKED by Lean: $f"; footer "$f"
-    else say "FAILED: Lean or the audit rejected $f"; exit 1; fi ;;
+    need_tools
+    if [ "${1:-}" = --time-cap ]; then
+      case "${2:-}" in ''|*[!0-9]*) die "--time-cap takes whole seconds" ;; esac
+      USER_CAP_TIME="${2}s"; shift 2
+    fi
+    [ $# -eq 1 ] || die "usage: ./analog check [--time-cap S] <Name|File.lean>"
+    f="$(resolve "$1")"
+    limit "$CHECK_TIME"; cap_announce
+    rc=0; lean_check "$f" || rc=$?
+    unfinished $rc "NOT CHECKED: the check of $f was stopped" "./analog check $1"
+    if [ $rc -eq 0 ]; then echo; statement "$f"; echo "CHECKED by Lean: $f"; footer "$f"
+    else rejected $rc "FAILED" "$f"; fi ;;
   signoff)
     need_tools; [ $# -eq 1 ] || die "usage: ./analog signoff <Name> (a module of AnalogLeanCerts)"
-    f="$(resolve "$1")"; export CAP_MEM="${CAP_MEM:-11G}"; cap_announce
-    ( cd "$ROOT" && CAP_MEM="${CAP_MEM:-11G}" CAP_TIME="${CAP_TIME:-60m}" run "$PY" -m gen.net.cli signoff "$f" ) ;;
+    f="$(resolve "$1")"; export CAP_MEM="${CAP_MEM:-11G}"; limit 60m; cap_announce
+    rc=0; ( cd "$ROOT" && run "$PY" -m gen.net.cli signoff "$f" ) || rc=$?
+    unfinished $rc "NOT SIGNED OFF: the sign-off of $1 was stopped" "./analog signoff $1"
+    exit $rc ;;
   help|-h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command '$cmd' (try ./analog help)" ;;
 esac

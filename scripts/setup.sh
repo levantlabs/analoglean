@@ -108,7 +108,7 @@ quiet() {
 }
 # limit_hint: when the step that just failed could not start a thread or a process, the limits
 # in force and what to raise (put into the stop message)
-limit_hint() { local h; h="$(cap_limit_hint "$steplog")"; [ -z "$h" ] || printf ' %s Then' "$h"; }
+limit_hint() { local rc=$? h; h="$(cap_limit_hint "$steplog"; cap_stopped_hint "$rc")"; [ -z "$h" ] || printf ' %s Then' "$h"; }
 stop() { say ""; say "setup: stopped: $*" >&2; exit 1; }
 n=0; missing=0
 head_() { n=$((n + 1)); t0=$SECONDS; printf '[%d/%d] %s: ' "$n" "$STEPS" "$1"; }
