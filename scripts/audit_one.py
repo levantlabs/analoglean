@@ -131,9 +131,11 @@ def _show(path, keep=lambda ln: True, last=60):
 
 # The audit's status says which step ended it (`./analog` words its last line by it):
 # 1 the audit found a problem in the file, 2 the audit cannot run here (nothing was built or
-# given to Lean), 4 Lean rejected the file, 5 what the file imports did not build, 137 lake
-# was killed.
-PROBLEM, CANNOT_RUN, LEAN_REJECTED, NO_BUILD, KILLED = 1, 2, 4, 5, 137
+# given to Lean), 4 Lean rejected the file, 5 what the file imports did not build, 6 a kind of
+# module the one-file audit does not support (a multi-part module; nothing was built; no
+# verdict), 137 lake was killed.
+PROBLEM, CANNOT_RUN, LEAN_REJECTED, NO_BUILD, UNSUPPORTED, KILLED = 1, 2, 4, 5, 6, 137
+SHARDED = "a sharded "                 # how prepare's "not supported here" lines begin
 
 
 def _killed(rc, what) -> bool:
@@ -155,7 +157,8 @@ def audit(path: pathlib.Path) -> int:
         tmp = pathlib.Path(d)
         problems = prepare(path, tmp)                    # text only: before any build
         if problems:
-            return _report(problems)
+            _report(problems)
+            return UNSUPPORTED if all(p.startswith(SHARDED) for p in problems) else PROBLEM
         missing = _cv().pvt_pdk_missing(path.read_text(encoding="utf-8"))
         if missing:
             for m in missing:

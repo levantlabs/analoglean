@@ -310,6 +310,8 @@ report prints the point. Exit 1 is inconclusive: no proof and no violating point
 `./analog check` exits 0 when Lean and the audit accept the file and 1 when they reject it.
 2, 124 and 137 mean the same as above: no verdict. `./analog signoff` uses the same codes,
 and 3 when it pauses on a time budget.
+`check` also exits 2, with `NOT CHECKED`, for a file it does not support or cannot audit on
+this machine. That is not a verdict on the theorem.
 
 The default time limit of `./analog check` is 120 minutes.
 `Ota5UnityW7Pvt`, which covers a process and temperature range, took about 40
@@ -317,7 +319,8 @@ minutes of Lean and about 8.8 GB of memory on a 4-core / 8-thread laptop. Its ch
 needs the Sky130 PDK (`PDK_ROOT`, see [Setup](#setup)): the audit reads the library files
 its fit file pins. Without them `check` stops in seconds, before any Lean work, with exit 2.
 The larger file for the same range, `Ota5UnityW7PvtGain`, is made of several parts;
-`./analog check` does not support it and names the commands that do.
+`./analog check` does not support it: it ends with `NOT CHECKED`, exit 2, builds nothing and
+names the commands that do check it. The same holds for `BetaMultStartupPdStates`.
 
 When `check` does not accept a file, its last line says which step it was: Lean rejected
 the file, the audit found a problem, or the file's imports did not build.

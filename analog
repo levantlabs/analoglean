@@ -154,6 +154,7 @@ lean_check() {  # <file>: build what it imports, check the file in Lean AND audi
 rejected() {
   case "$1" in
     2) say "NOT CHECKED (exit 2): the audit of $3 cannot run on this machine (AUDIT line above). Nothing was built or given to Lean; no verdict."; exit 2 ;;
+    6) say "NOT CHECKED (exit 2): ./analog check does not support this file; nothing was built. No verdict. The AUDIT line above names the commands that check it."; exit 2 ;;
     4) say "$2: Lean rejected $3 (output above)" ;;
     5) say "$2: what $3 imports did not build (output above); Lean did not get the file" ;;
     *) say "$2: the audit found a problem in $3 (AUDIT lines above)" ;;
